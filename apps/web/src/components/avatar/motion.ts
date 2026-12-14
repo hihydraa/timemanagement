@@ -72,7 +72,14 @@ const fits: Record<CartoonBodyId, Fit> = {
   },
 };
 
-function rigArm(root: T.Group, model: T.Object3D, arm: Arm, side: number, body: CartoonBodyId) {
+function rigArm(
+  root: T.Group,
+  model: T.Object3D,
+  arm: Arm,
+  side: number,
+  body: CartoonBodyId,
+  skirt: boolean,
+) {
   const get = (id: number) => model.getObjectByName('tripo_part_' + id) as T.Mesh;
   const source = get(arm.arm);
   // The two human models were exported palms forward. The elf already has neutral wrists.
@@ -157,14 +164,15 @@ function rigArm(root: T.Group, model: T.Object3D, arm: Arm, side: number, body: 
     const swing = 0.025 * Math.sin(t * 2 + side);
 
     const active = wave || think || clap || action === 'happy' || action === 'dance' ? mix : 0;
-    const angle = T.MathUtils.lerp(rest.spread, 0.3, active) + swing + lift * mix;
+    const angle =
+      T.MathUtils.lerp(rest.spread + (skirt ? 0.22 : 0), 0.3, active) + swing + lift * mix;
     const reach =
       (clap ? 1.65 : think ? 1.75 : wave ? 0.52 : 0.16) * mix +
       0.07 -
       (rest.roll ? (1 - active) * 0.26 : 0);
     target.set(side * Math.sin(angle), -Math.cos(angle), reach).normalize();
     shoulder.quaternion.setFromUnitVectors(upper, target);
-    const fore = 0.09 - rest.bend * (1 - active) + bend * mix;
+    const fore = (skirt ? 0.24 : 0.09) - rest.bend * (1 - active) + bend * mix;
     target.set(
       side * (clap ? -0.84 - 0.62 * beat : think ? -0.79 : Math.sin(fore)),
       -Math.cos(fore),
@@ -188,7 +196,8 @@ export function createRig(parent: T.Group, model: T.Object3D, body: CartoonBodyI
   head.position.y = fit.neck;
   root.add(head);
   parent.updateMatrixWorld(true);
-  const arms = fit.arms.map((arm, i) => rigArm(root, model, arm, i ? 1 : -1, body));
+  const skirt = !!parent.getObjectByName('cartoon-berry');
+  const arms = fit.arms.map((arm, i) => rigArm(root, model, arm, i ? 1 : -1, body, skirt));
   const pieces: T.Object3D[] = [];
   model.traverse((o) => {
     if (o instanceof T.Mesh && new T.Box3().setFromObject(o, true).min.y > fit.neck - 0.045)

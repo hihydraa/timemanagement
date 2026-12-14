@@ -119,9 +119,8 @@ function styleCartoon(
   wardrobe.matrixAutoUpdate = false;
   wardrobe.matrix.copy(parent.matrix).invert();
   parent.add(wardrobe);
-  if (hair === 'cartoon-swept') sweptBun(wardrobe, body);
-  if (outfit === 'cartoon-blue' || outfit === 'cartoon-overalls')
-    clothing(wardrobe, body, outfit === 'cartoon-overalls');
+  if (hair) sweptBun(wardrobe, body, hair);
+  if (outfit) clothing(wardrobe, body, outfit);
   const parts = cartoonParts[body];
   const hairNames = new Set(parts.hair.map((id) => `tripo_part_${id}`));
   const trousers = new Set(parts.trousers.map((id) => `tripo_part_${id}`));
@@ -129,10 +128,10 @@ function styleCartoon(
   gltfRoot.traverse((object) => {
     if (!(object instanceof THREE.Mesh) || !(object.material instanceof THREE.MeshStandardMaterial))
       return;
-    if (hair === 'cartoon-swept' && hairNames.has(object.name)) {
+    if (hair && hairNames.has(object.name)) {
       object.visible = false;
     }
-    if (outfit !== 'cartoon-blue' && outfit !== 'cartoon-overalls') return;
+    if (!outfit) return;
     const denim = outfit === 'cartoon-overalls';
     if (object.name === shirtName) object.visible = false;
     else if (
@@ -141,7 +140,21 @@ function styleCartoon(
     ) {
       object.material.map = null;
       object.material.color.set(
-        trousers.has(object.name) ? (denim ? '#3b5f85' : '#263e62') : denim ? '#fceccd' : '#6ec0f2',
+        trousers.has(object.name)
+          ? denim
+            ? '#3b5f85'
+            : outfit === 'cartoon-forest'
+              ? '#704935'
+              : outfit === 'cartoon-berry'
+                ? '#743455'
+                : '#263e62'
+          : outfit === 'cartoon-forest'
+            ? '#437764'
+            : outfit === 'cartoon-berry'
+              ? '#c84b72'
+              : denim || outfit === 'cartoon-stripe'
+                ? '#fceccd'
+                : '#6ec0f2',
       );
     }
   });

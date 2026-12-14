@@ -219,3 +219,16 @@ it('persists skin and hair separately per account and lets older clients keep th
   expect((await put(a, { ...base, skinColor: '#0000ff' })).status).toBe(400);
   expect((await put(a, { ...base, hairColor: 'bad' })).status).toBe(400);
 });
+
+it.each(['cartoon-male', 'cartoon-female', 'cartoon-elf'])(
+  'saves each new hair and outfit combination on %s',
+  async (body) => {
+    for (const hair of ['cartoon-twins', 'cartoon-curls', 'cartoon-bob']) {
+      for (const outfit of ['cartoon-berry', 'cartoon-forest', 'cartoon-stripe']) {
+        const look = { body, hair, outfit, hairColor: '#597ca8', skinColor: '#945434' };
+        expect((await put(a, look)).status).toBe(200);
+        expect((await get(a)).json).toMatchObject({ avatar: look, owned: [], balance: 0 });
+      }
+    }
+  },
+);
