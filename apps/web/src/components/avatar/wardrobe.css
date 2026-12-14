@@ -1,0 +1,228 @@
+.ward-room,
+.ward-settings {
+  border: 1px solid var(--border);
+  background: var(--surface);
+  border-radius: 22px;
+  padding: clamp(12px, 2vw, 24px);
+  box-shadow: var(--shadow-sm);
+}
+.ward-header,
+.ward-tabs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.ward-header {
+  justify-content: space-between;
+  margin-bottom: 16px;
+}
+.ward-header div span,
+.ward-settings {
+  color: var(--text-muted);
+}
+.ward-balance {
+  border-radius: 40px;
+  padding: 8px 16px;
+  color: #75440e;
+  background: #ffedbf;
+  font-weight: 700;
+  font-size: 14px;
+}
+.ward-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 4fr) minmax(0, 6fr);
+  gap: clamp(12px, 2vw, 28px);
+}
+.ward-stage {
+  position: relative;
+  overflow: hidden;
+  border-radius: 18px;
+  isolation: isolate;
+  background: radial-gradient(ellipse at 50% 46%, #fff7d7, #d2e6ce 65%, #a5c8af);
+}
+.ward-stage:before,
+.ward-stage:after {
+  content: '';
+  position: absolute;
+  inset: 9% 15% 11%;
+  border-radius: 48% 48% 8% 8%;
+  border: 1px solid #fff9;
+  z-index: -1;
+}
+.ward-stage:after {
+  inset: 81% 18% 9%;
+  border-radius: 50%;
+  background: radial-gradient(ellipse, #6b795e55, #fff9da 65%);
+  box-shadow: 0 5px #aec29c;
+}
+.ward-stars {
+  position: absolute;
+  left: 9%;
+  top: 14%;
+  color: #fffcda;
+  font-size: 25px;
+  transform: rotate(-27deg);
+  z-index: -1;
+}
+.ward-canvas {
+  position: absolute;
+  inset: 0 0 5%;
+}
+.ward-hint {
+  position: absolute;
+  bottom: 1.6%;
+  width: 100%;
+  text-align: center;
+  font-size: 12px;
+  color: #305c43;
+  pointer-events: none;
+}
+.ward-picker {
+  min-width: 0;
+  min-height: 444px;
+}
+.ward-tabs {
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 14px;
+  margin-bottom: 16px;
+}
+.ward-tabs button,
+.ward-clear {
+  font-size: 14px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  color: var(--text-muted);
+}
+.ward-tabs button[aria-pressed='true'] {
+  background: var(--brand-soft);
+  color: var(--brand-strong);
+  font-weight: 700;
+}
+.ward-tabs button:hover,
+.ward-clear:hover {
+  background: var(--surface-2);
+}
+.ward-items fieldset > div {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.ward-items button:not(.ward-clear) {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  background: var(--surface-2);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  font-size: 14px;
+  padding: 10px 4px;
+  gap: 6px;
+  transition: background 0.15s;
+}
+.ward-items button:hover,
+.ward-items button[aria-pressed='true'] {
+  border-color: var(--brand);
+  background: var(--brand-soft);
+}
+.ward-items button[aria-pressed='true'] {
+  box-shadow: inset 0 0 0 1px var(--brand);
+}
+.ward-items button[aria-pressed='true']:after {
+  content: '✓';
+  position: absolute;
+  right: 6px;
+  top: 6px;
+  background: #32664b;
+  color: white;
+  border-radius: 50%;
+  width: 21px;
+  line-height: 21px;
+}
+.ward-art {
+  display: block;
+  width: min(100%, 108px);
+  aspect-ratio: 1;
+  background: url('./wardrobe.webp') no-repeat;
+  background-size: 500% 500%;
+}
+.ward-none {
+  display: grid;
+  place-items: center;
+  background: none;
+  font-size: 30px;
+  color: var(--text-muted);
+}
+.ward-picker > fieldset {
+  margin-top: 18px;
+}
+.ward-settings {
+  font-size: 14px;
+  border-radius: 16px;
+  padding-block: 14px;
+}
+.ward-settings summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.ward-settings[open] > * + * {
+  margin-top: 14px;
+}
+@media (prefers-color-scheme: dark) {
+  .ward-stage {
+    background: radial-gradient(ellipse at 50% 40%, #587362, #28493e 66%, #1b332d);
+  }
+  .ward-stage:before {
+    opacity: 0.34;
+  }
+  .ward-stage:after {
+    background: radial-gradient(ellipse, #10251e, #577d6b 65%);
+    box-shadow: 0 5px #18372b;
+    border-color: #82a995;
+  }
+  .ward-hint {
+    color: #e3f1d8;
+  }
+}
+@media (max-width: 800px) {
+  .ward-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ward-stage {
+    height: clamp(210px, 35svh, 330px);
+  }
+  .ward-picker {
+    min-height: 0;
+  }
+  .ward-tabs {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 3px;
+    padding-bottom: 8px;
+    margin-bottom: 10px;
+  }
+  .ward-tabs button {
+    padding: 8px 2px;
+    font-size: 13px;
+  }
+  .ward-items fieldset > div {
+    gap: 6px;
+  }
+  .ward-items button:not(.ward-clear) {
+    font-size: 12px;
+    padding: 6px 2px;
+  }
+  .ward-art {
+    width: min(100%, 80px);
+  }
+  .ward-stage:after {
+    left: calc(50% - 90px);
+    right: calc(50% - 90px);
+  }
+  .ward-header {
+    margin-bottom: 10px;
+  }
+}
