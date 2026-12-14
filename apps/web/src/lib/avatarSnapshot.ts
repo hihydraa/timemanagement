@@ -1,3 +1,4 @@
+import type { AvatarState } from './avatarModels';
 import { useSyncExternalStore } from 'react';
 import type { Route } from './route';
 
@@ -6,23 +7,27 @@ import type { Route } from './route';
  * ไม่ใช้ localStorage เพื่อไม่ให้ผู้ใช้อีกบัญชีบนเครื่องเดียวกันเห็นภาพของคนก่อนหน้า
  */
 let current: string | null = null;
+export type Look = Omit<AvatarState, 'snapshot'>;
+let currentLook: Look | null = null;
+export function useLook() {
+  return useSyncExternalStore(subscribe, () => currentLook);
+}
+function subscribe(cb: () => void) {
+  listeners.add(cb);
+  return () => {
+    listeners.delete(cb);
+  };
+}
 const listeners = new Set<() => void>();
 
-export function setAvatarSnapshot(url: string | null) {
+export function setAvatarSnapshot(url: string | null, look: Look | null = null) {
+  currentLook = look;
   current = url;
   for (const l of listeners) l();
 }
 
 export function useAvatarSnapshot(): string | null {
-  return useSyncExternalStore(
-    (cb) => {
-      listeners.add(cb);
-      return () => {
-        listeners.delete(cb);
-      };
-    },
-    () => current,
-  );
+  return useSyncExternalStore(subscribe, () => current);
 }
 
 /** ตัวละครมุมขวาล่างแสดงเมื่อมีภาพ และไม่ใช่ตอนที่อยู่แท็บอวตารซึ่งมีตัวใหญ่อยู่แล้ว */

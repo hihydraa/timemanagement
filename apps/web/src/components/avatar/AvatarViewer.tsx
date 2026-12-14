@@ -1,3 +1,4 @@
+import { createRig, type Action } from './motion';
 import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import { isCartoonBody, type CartoonBodyId } from '../../../../../src/lib/avatar';
@@ -169,6 +170,7 @@ function disposeAvatar(ctx: { scene: THREE.Scene; main: THREE.Group | null }) {
     ctx.main.traverse((object) => {
       if (object instanceof THREE.Mesh && object.material instanceof THREE.Material)
         object.material.dispose();
+      if (object instanceof THREE.SkinnedMesh) object.skeleton.dispose();
       if (object instanceof THREE.Mesh && object.userData.wardrobe) object.geometry.dispose();
     });
     ctx.main = null;
@@ -180,8 +182,16 @@ export default function AvatarViewer({
   body,
   hair,
   outfit,
+  action = 'idle',
+  compact = false,
+  motion = true,
+  onReady,
   onSnapshot,
 }: {
+  action?: Action;
+  compact?: boolean;
+  motion?: boolean;
+  onReady?: () => void;
   body: BodyId;
   hair: HairId | null;
   outfit: OutfitId | null;
@@ -191,6 +201,8 @@ export default function AvatarViewer({
     sel: { body: BodyId; hair: HairId | null; outfit: OutfitId | null },
   ) => void;
 }) {
+  const behavior = useRef({ action, motion, onReady });
+  behavior.current = { action, motion, onReady };
   const onSnapshotRef = useRef(onSnapshot);
   onSnapshotRef.current = onSnapshot;
   const mountRef = useRef<HTMLDivElement>(null);
@@ -200,6 +212,7 @@ export default function AvatarViewer({
     camera: THREE.PerspectiveCamera;
     main: THREE.Group | null;
     extras: THREE.Group[];
+    rig?: ReturnType<typeof createRig>;
   } | null>(null);
 
   // สร้างฉาก/กล้อง/renderer ครั้งเดียว
@@ -222,6 +235,7 @@ export default function AvatarViewer({
     scene.add(sun);
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.target.set(0, 1.07, 0);
+    controls.enabled = !compact;
     controls.enableDamping = true;
     controls.enablePan = false;
     controls.minDistance = 4.84;
@@ -239,7 +253,24 @@ export default function AvatarViewer({
     resize();
 
     let raf = 0;
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
+    let last = 0,
+      start = performance.now(),
+      prev: Action = 'idle';
     const tick = () => {
+      const now = performance.now();
+      if (document.hidden || now - last < (compact ? 50 : 30)) {
+        raf = requestAnimationFrame(tick);
+        return;
+      }
+      last = now;
+      const { action, motion } = behavior.current;
+      if (prev !== action) {
+        prev = action;
+        start = now;
+      }
+      const still = reduced.matches || !motion;
+      sceneRef.current?.rig?.(still ? 'idle' : action, still ? 0 : (now - start) / 1000, still);
       controls.update();
       renderer.render(scene, camera);
       raf = requestAnimationFrame(tick);
@@ -256,7 +287,7 @@ export default function AvatarViewer({
       renderer.domElement.remove();
       sceneRef.current = null;
     };
-  }, []);
+  }, [compact]);
 
   // เปลี่ยนตัวละคร/ชุด/ทรงผม
   useEffect(() => {
@@ -297,11 +328,15 @@ export default function AvatarViewer({
         mat.clippingPlanes = cut;
         m.material = mat;
       });
+      ctx.rig = undefined;
       if (cartoon) {
         styleCartoon(main, model, body, hair, outfit);
+        ctx.rig = createRig(main, model, body);
+        ctx.rig('idle', 0, true);
       }
       ctx.scene.add(main);
       ctx.main = main;
+      behavior.current.onReady?.();
 
       if (outfitGltf && outfitId) {
         const g = placePart(outfitGltf, OUTFIT_PARTS[outfitId], outfitFit(body, outfitId));
@@ -319,6 +354,7 @@ export default function AvatarViewer({
         requestAnimationFrame(() =>
           requestAnimationFrame(() => {
             if (!isCurrent()) return;
+            ctx.rig?.('idle', 0, true);
             const url = takeSnapshot(ctx.renderer, ctx.scene, ctx.camera);
             if (url) onSnapshotRef.current?.(url, { body, hair, outfit });
           }),
