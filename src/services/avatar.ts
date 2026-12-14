@@ -5,6 +5,7 @@ import { avatarProfiles, gameInventory } from '../db/schema';
 import {
   avatarItemId,
   avatarItemPrice,
+  avatarItemsFit,
   BODY_IDS,
   HAIR_IDS,
   MAX_SNAPSHOT_CHARS,
@@ -28,7 +29,10 @@ export const avatarInput = z
       .nullable()
       .optional(),
   })
-  .strict();
+  .strict()
+  .refine(({ body, hair, outfit }) => avatarItemsFit(body, hair, outfit), {
+    message: 'ทรงผมหรือชุดไม่รองรับตัวละครนี้',
+  });
 
 export interface AvatarView {
   body: (typeof BODY_IDS)[number];
@@ -83,7 +87,8 @@ export async function saveAvatar(
   const cur = await getAvatar(db, userId);
   const owned = new Set(await ownedAvatarItems(db, userId));
   const check = (kind: 'hair' | 'outfit', id: string | null) => {
-    if (!id || cur?.[kind] === id || owned.has(`${kind}:${id}`)) return;
+    if (!id || avatarItemPrice(kind, id) === 0 || cur?.[kind] === id || owned.has(`${kind}:${id}`))
+      return;
     throw new ApiError(403, 'locked', 'ยังไม่ได้ปลดล็อกรายการนี้');
   };
   check('hair', input.hair);

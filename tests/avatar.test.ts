@@ -88,6 +88,35 @@ describe('อวตาร 3D ตามบัญชี', () => {
     });
   });
 
+  it('keeps cartoon hair and outfit independent and free on their matching body', async () => {
+    const body = 'cartoon-male';
+    const hair = 'cartoon-swept';
+    const outfit = 'cartoon-blue';
+    for (const choice of [
+      { body, hair, outfit: null },
+      { body, hair, outfit },
+      { body, hair: null, outfit },
+    ]) {
+      expect((await put(a, choice)).status).toBe(200);
+      expect((await get(a)).json).toMatchObject({ avatar: choice, owned: [], balance: 0 });
+    }
+    expect((await put(a, { body: 'female', hair, outfit })).status).toBe(400);
+    expect((await put(a, { body, hair: 'bob', outfit: null })).status).toBe(400);
+    expect((await get(b)).json).toMatchObject({ avatar: null });
+  });
+
+  it.each(['cartoon-male', 'cartoon-female', 'cartoon-elf'])(
+    'shares cartoon overalls across %s without changing hair',
+    async (body) => {
+      const choice = { body, hair: 'cartoon-swept', outfit: 'cartoon-overalls' };
+      expect((await put(a, choice)).status).toBe(200);
+      expect((await get(a)).json).toMatchObject({ avatar: choice });
+      const withoutHair = { ...choice, hair: null };
+      expect((await put(a, withoutHair)).status).toBe(200);
+      expect((await get(a)).json).toMatchObject({ avatar: withoutHair });
+    },
+  );
+
   it('ยังรับค่าชุดแบบ B ที่เคยบันทึกไว้ (แสดงเป็นแบบ A)', async () => {
     await own('a@x.com', 'outfit:cape-vest-b', 'outfit:ghost-b');
     for (const outfit of ['cape-vest-b', 'ghost-b'])

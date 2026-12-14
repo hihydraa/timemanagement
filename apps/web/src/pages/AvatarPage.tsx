@@ -1,5 +1,10 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
-import { avatarItemId, avatarItemPrice } from '../../../../src/lib/avatar';
+import {
+  avatarItemId,
+  avatarItemPrice,
+  avatarItemsFit,
+  isCartoonBody,
+} from '../../../../src/lib/avatar';
 import { api, type AvatarShop } from '../lib/api';
 import { useApp } from '../lib/appContext';
 import type { Honorific } from '../lib/game';
@@ -105,7 +110,9 @@ export default function AvatarPage() {
   };
 
   const has = (kind: 'hair' | 'outfit', id: string) =>
-    shop.owned.includes(`${kind}:${id}`) || grand.includes(`${kind}:${id}`);
+    avatarItemPrice(kind, id) === 0 ||
+    shop.owned.includes(`${kind}:${id}`) ||
+    grand.includes(`${kind}:${id}`);
 
   const unlock = async (kind: 'hair' | 'outfit', id: string) => {
     try {
@@ -190,7 +197,14 @@ export default function AvatarPage() {
               key={b.id}
               type="button"
               aria-pressed={choice.body === b.id}
-              onClick={() => pick({ ...choice, body: b.id })}
+              onClick={() => {
+                setPreview(null);
+                pick({
+                  body: b.id,
+                  hair: avatarItemsFit(b.id, choice.hair, null) ? choice.hair : null,
+                  outfit: avatarItemsFit(b.id, null, choice.outfit) ? choice.outfit : null,
+                });
+              }}
               className={btn(choice.body === b.id)}
             >
               {b.th}
@@ -211,9 +225,9 @@ export default function AvatarPage() {
             }}
             className={btn(choice.hair === null && preview?.kind !== 'hair')}
           >
-            {t.me.avatarNoHair}
+            {isCartoonBody(choice.body) ? 'ทรงผมเดิม' : t.me.avatarNoHair}
           </button>
-          {HAIRS.map((h) => (
+          {HAIRS.filter((h) => avatarItemsFit(choice.body, h.id, null)).map((h) => (
             <button
               key={h.id}
               type="button"
@@ -243,9 +257,9 @@ export default function AvatarPage() {
             }}
             className={btn(choice.outfit === null && preview?.kind !== 'outfit')}
           >
-            {t.me.avatarNoOutfit}
+            {isCartoonBody(choice.body) ? 'ชุดเดิม' : t.me.avatarNoOutfit}
           </button>
-          {OUTFITS.map((o) => (
+          {OUTFITS.filter((o) => avatarItemsFit(choice.body, null, o.id)).map((o) => (
             <button
               key={o.id}
               type="button"

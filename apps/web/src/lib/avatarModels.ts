@@ -1,6 +1,6 @@
 /** แคตาล็อกโมเดล 3D: ตัวละคร / ทรงผม / เสื้อผ้า (ไฟล์อยู่ที่ apps/web/public/models/, ดู character/models/MANIFEST.md) */
 
-import type { BodyId, HairId, OutfitId } from '../../../../src/lib/avatar';
+import { isCartoonBody, type BodyId, type HairId, type OutfitId } from '../../../../src/lib/avatar';
 
 export type { BodyId, HairId, OutfitId };
 
@@ -16,15 +16,21 @@ export const BODIES: readonly { id: BodyId; th: string }[] = [
   { id: 'female', th: 'ตัวละครหญิง' },
   { id: 'male', th: 'ตัวละครชาย' },
   { id: 'nonbinary', th: 'ตัวละคร Non-binary' },
+  { id: 'cartoon-male', th: 'การ์ตูน Male' },
+  { id: 'cartoon-female', th: 'การ์ตูน Female' },
+  { id: 'cartoon-elf', th: 'การ์ตูน Unisex (Elf)' },
 ];
 
 export const HAIRS: readonly { id: HairId; th: string }[] = [
+  { id: 'cartoon-swept', th: 'ผมปัดฟูสีน้ำตาลเข้ม' },
   { id: 'bob', th: 'ทรงบ็อบ' },
   { id: 'curly-elf', th: 'ผมหยิก + หน้าเอลฟ์ (เปลี่ยนหน้าด้วย)' },
 ];
 
 /** ชุดที่เลือกได้ในหน้าอวตาร (แบบ B หน้าตาเหมือน A ทุกอย่างและเป็นชิ้นเดียวแยกส่วนไม่ได้ จึงไม่ให้เลือกแล้ว) */
 export const OUTFITS: readonly { id: OutfitId; th: string }[] = [
+  { id: 'cartoon-blue', th: 'ชุดเสื้อสีฟ้า' },
+  { id: 'cartoon-overalls', th: 'ชุดเอี๊ยมยีนส์' },
   { id: 'cape-vest-a', th: 'ชุดคลุมแดง-กั๊ก' },
   { id: 'ghost-a', th: 'ชุดผี' },
 ];
@@ -42,12 +48,15 @@ export const resolveOutfit = (id: OutfitId): OutfitId => LEGACY_OUTFIT[id] ?? id
  * `replacesHead` = ชิ้นผมมีหน้ารวมอยู่ในชิ้นเดียว (แยกผมออกจากหัวไม่ได้) จึงต้องซ่อนหัวของตัวละครพื้นฐานแล้วใช้หัวนี้แทน
  */
 export const HAIR_PARTS: Record<HairId, { parts: readonly string[]; replacesHead: boolean }> = {
+  'cartoon-swept': { parts: [], replacesHead: false },
   bob: { parts: ['tripo_part_0'], replacesHead: false },
   'curly-elf': { parts: ['tripo_part_0', 'tripo_part_2', 'tripo_part_3'], replacesHead: true },
 };
 
 /** ชิ้นที่เป็นเสื้อผ้า (ชุดคลุม เสื้อ กั๊ก กางเกง แขนพอง / ชุดผี) */
 export const OUTFIT_PARTS: Record<OutfitId, readonly string[]> = {
+  'cartoon-blue': [],
+  'cartoon-overalls': [],
   'cape-vest-a': [
     'tripo_part_0',
     'tripo_part_2',
@@ -64,7 +73,8 @@ export const OUTFIT_PARTS: Record<OutfitId, readonly string[]> = {
 /** ตัดหัวของตัวละครพื้นฐานที่สูงกว่าระดับนี้ (คอ ≈ y 1.2 ในหน่วยที่ตัวละครสูง 2) เมื่อใช้ผมที่มีหน้ามาด้วย */
 export const HEAD_CUT_Y = 1.22;
 
-export const bodyUrl = (id: BodyId) => `/models/base/${id}.glb`;
+export const bodyUrl = (id: BodyId) =>
+  isCartoonBody(id) ? `/avatar/${id}.glb` : `/models/base/${id}.glb`;
 export const hairUrl = (id: HairId) => `/models/hair/hair-${id}.glb`;
 export const outfitUrl = (id: OutfitId) => `/models/outfit/outfit-${resolveOutfit(id)}.glb`;
 

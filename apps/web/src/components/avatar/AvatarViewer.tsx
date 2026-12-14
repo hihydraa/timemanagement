@@ -1,5 +1,7 @@
 import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
+import { isCartoonBody, type CartoonBodyId } from '../../../../../src/lib/avatar';
+import { cartoonOveralls } from './cartoonOveralls';
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
@@ -72,6 +74,65 @@ function placePart(gltf: GLTF, names: readonly string[], fit: Fit): THREE.Group 
 
 const PIVOT_Y = 1.5;
 
+// Named pieces from the segmented cartoon GLB. Keep the original textured skin in place.
+const cartoonParts: Record<
+  CartoonBodyId,
+  { hair: number[]; shirt: number; trousers: number[]; yaw: number }
+> = {
+  'cartoon-male': {
+    hair: [2, 4, 7, 9, 10, 15, 16, 18, 22, 23, 27, 36, 37, 38, 40, 45, 52, 53, 56],
+    shirt: 6,
+    trousers: [25, 35],
+    yaw: -Math.PI / 2,
+  },
+  'cartoon-female': {
+    hair: [3, 5, 7, 8, 11, 19, 29, 37],
+    shirt: 1,
+    trousers: [4, 6],
+    yaw: -Math.PI / 2,
+  },
+  'cartoon-elf': {
+    hair: [2, 6, 8, 9, 10, 13, 16, 18, 19, 20, 21, 23, 25, 27, 29, 31, 36, 37, 38, 40, 41, 44, 45],
+    shirt: 0,
+    trousers: [5, 7],
+    yaw: -Math.PI / 2,
+  },
+};
+
+function styleCartoon(
+  root: THREE.Group,
+  gltfRoot: THREE.Object3D,
+  body: CartoonBodyId,
+  hair: HairId | null,
+  outfit: OutfitId | null,
+) {
+  const parts = cartoonParts[body];
+  const hairNames = new Set(parts.hair.map((id) => `tripo_part_${id}`));
+  const trousers = new Set(parts.trousers.map((id) => `tripo_part_${id}`));
+  const shirtName = `tripo_part_${parts.shirt}`;
+  gltfRoot.traverse((object) => {
+    if (!(object instanceof THREE.Mesh) || !(object.material instanceof THREE.MeshStandardMaterial))
+      return;
+    if (hair === 'cartoon-swept' && hairNames.has(object.name)) {
+      object.material.color.set('#8c684d');
+      // Raise the fringe and upper locks around the same hairline instead of scaling the face.
+      object.position.y += Math.max(0, object.position.y - 0.72) * 0.16;
+      object.scale.y *= 1.045;
+    }
+    if (outfit === 'cartoon-blue' && (object.name === shirtName || trousers.has(object.name))) {
+      object.material.color.set(object.name === shirtName ? '#88b8e9' : '#899fc0');
+    }
+    if (outfit === 'cartoon-overalls' && trousers.has(object.name)) {
+      object.material.color.set('#819eee');
+    }
+  });
+  root.updateMatrixWorld(true);
+  const shirt = gltfRoot.getObjectByName(shirtName);
+  return outfit === 'cartoon-overalls' && shirt instanceof THREE.Mesh
+    ? cartoonOveralls(shirt)
+    : null;
+}
+
 /** ถ่ายภาพตัวละครจากกล้องมุมมาตรฐาน (ไม่ใช่มุมที่ผู้ใช้หมุนไว้) ครอปกึ่งกลางเป็นภาพโปร่งใส */
 function takeSnapshot(r: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera) {
   const snapCam = camera.clone();
@@ -89,6 +150,28 @@ function takeSnapshot(r: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.
   if (!g) return null;
   g.drawImage(src, Math.round((src.width - w) / 2), 0, w, h, 0, 0, out.width, out.height);
   return out.toDataURL('image/webp', 0.85);
+}
+
+function disposeAvatar(ctx: {
+  scene: THREE.Scene;
+  main: THREE.Group | null;
+  garment: THREE.Group | null;
+}) {
+  if (ctx.main) {
+    ctx.scene.remove(ctx.main);
+    ctx.main.traverse((object) => {
+      if (object instanceof THREE.Mesh && object.material instanceof THREE.Material)
+        object.material.dispose();
+    });
+    ctx.main = null;
+  }
+  if (ctx.garment) {
+    ctx.scene.remove(ctx.garment);
+    ctx.garment.traverse((object) => {
+      if (object instanceof THREE.Mesh) object.geometry.dispose();
+    });
+    ctx.garment = null;
+  }
 }
 
 /** แสดงตัวละคร 3D: ตัวละคร + ทรงผม, หรือชุดเต็มตัว (ชุดมีหัวของตัวเองจึงไม่ใส่ทรงผมซ้อน) */
@@ -116,6 +199,7 @@ export default function AvatarViewer({
     camera: THREE.PerspectiveCamera;
     main: THREE.Group | null;
     extras: THREE.Group[];
+    garment: THREE.Group | null;
   } | null>(null);
 
   // สร้างฉาก/กล้อง/renderer ครั้งเดียว
@@ -161,11 +245,12 @@ export default function AvatarViewer({
     };
     tick();
 
-    sceneRef.current = { scene, renderer, camera, main: null, extras: [] };
+    sceneRef.current = { scene, renderer, camera, main: null, extras: [], garment: null };
     return () => {
       cancelAnimationFrame(raf);
       ro.disconnect();
       controls.dispose();
+      if (sceneRef.current) disposeAvatar(sceneRef.current);
       renderer.dispose();
       renderer.domElement.remove();
       sceneRef.current = null;
@@ -181,21 +266,24 @@ export default function AvatarViewer({
       const isCurrent = () => !cancelled && sceneRef.current === ctx;
 
       // ตัวละครพื้นฐาน + ผม + เสื้อผ้า ประกอบแยกชิ้น (เลือกอิสระต่อกันเหมือนแต่งตัวในเกม)
-      const hairDef = hair ? HAIR_PARTS[hair] : null;
-      const outfitId = outfit ? resolveOutfit(outfit) : null;
+      const cartoon = isCartoonBody(body);
+      const hairDef = !cartoon && hair ? HAIR_PARTS[hair] : null;
+      const outfitId = !cartoon && outfit ? resolveOutfit(outfit) : null;
       const [bodyGltf, hairGltf, outfitGltf] = await Promise.all([
         load(bodyUrl(body)),
-        hair ? load(hairUrl(hair)) : null,
+        hair && hairDef ? load(hairUrl(hair)) : null,
         outfitId ? load(outfitUrl(outfitId)) : null,
       ]);
       if (!isCurrent()) return;
 
-      if (ctx.main) ctx.scene.remove(ctx.main);
+      disposeAvatar(ctx);
       for (const g of ctx.extras) ctx.scene.remove(g);
       ctx.extras = [];
 
       const main = new THREE.Group();
-      main.add(bodyGltf.scene.clone(true));
+      const model = bodyGltf.scene.clone(true);
+      if (cartoon) model.rotation.y += cartoonParts[body].yaw;
+      main.add(model);
       normalize(main);
       // วัสดุถูกแชร์ระหว่าง clone จึงสร้างสำเนาก่อนใส่ระนาบตัด ไม่งั้นค่านี้ค้างไปยังครั้งถัดไป
       const cut = hairDef?.replacesHead
@@ -208,6 +296,10 @@ export default function AvatarViewer({
         mat.clippingPlanes = cut;
         m.material = mat;
       });
+      if (cartoon) {
+        ctx.garment = styleCartoon(main, model, body, hair, outfit);
+        if (ctx.garment) ctx.scene.add(ctx.garment);
+      }
       ctx.scene.add(main);
       ctx.main = main;
 
