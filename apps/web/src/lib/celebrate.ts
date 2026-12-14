@@ -2,7 +2,7 @@ import { dialogue, finishedDay, type Kind } from './dialogue';
 import { useEffect, useRef, useState } from 'react';
 import type { CockpitData } from './types';
 
-const eventName = 'dobby:task-feedback';
+export const eventName = 'dobby:task-feedback';
 export type Feedback = { kind: 'created' | 'done' | 'reopened'; id: string; points?: number };
 export function taskFeedback(detail: Feedback) {
   if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent(eventName, { detail }));

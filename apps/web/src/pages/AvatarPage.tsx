@@ -1,3 +1,4 @@
+import type { Action } from '../components/avatar/motion';
 import { motionAllowed, changeMotion } from '../lib/celebrate';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import {
@@ -35,6 +36,7 @@ type Status = 'idle' | 'saving' | 'saved' | 'failed';
  */
 export default function AvatarPage() {
   const { game, setGame, user } = useApp();
+  const [action, setAction] = useState<Action>('idle');
   const [shop, setShop] = useState<AvatarShop>({ owned: [], balance: 0 });
   /** ของที่เลือกไว้อยู่แล้วในบัญชีก่อนมีระบบแต้ม (ใช้ต่อได้ ไม่ต้องซื้อ) */
   const [grand, setGrand] = useState<string[]>([]);
@@ -107,7 +109,7 @@ export default function AvatarPage() {
   // ตัวแสดงโมเดลถ่ายภาพเมื่อโหลดตัวละครครบ → บันทึกคู่กับตัวเลือก (ข้ามถ้าเซิร์ฟเวอร์มีค่านี้พร้อมภาพแล้ว)
   const onSnapshot = (url: string, sel: Choice) => {
     if (!saved.current && !touched.current) return;
-    setAvatarSnapshot(url);
+    setAvatarSnapshot(url, sel);
     const s = saved.current;
     if (s && s.key === keyOf(sel) && s.hasSnapshot) return;
     persist(sel, url);
@@ -185,6 +187,7 @@ export default function AvatarPage() {
       <div className="h-[360px] w-full overflow-hidden rounded-2xl border border-slate-200 bg-slate-50 dark:border-slate-700 dark:bg-slate-900">
         <Suspense fallback={<p className="p-4 text-sm">{t.loading}</p>}>
           <AvatarViewer
+            action={action}
             body={choice.body}
             hair={preview?.kind === 'hair' ? (preview.id as HairId) : choice.hair}
             outfit={preview?.kind === 'outfit' ? (preview.id as OutfitId) : choice.outfit}
@@ -193,6 +196,32 @@ export default function AvatarPage() {
         </Suspense>
       </div>
 
+      <fieldset className="motion-reduce:hidden">
+        <legend className="mb-2 text-sm font-semibold">ลองท่าทาง</legend>
+        <div className="flex flex-wrap gap-2">
+          {(
+            [
+              ['idle', 'ยืนพัก'],
+              ['wave', 'โบกมือ'],
+              ['happy', 'ดีใจ'],
+              ['clap', 'ปรบมือ'],
+              ['think', 'ครุ่นคิด'],
+              ['dance', 'เต้น'],
+              ['rest', 'ง่วงนอน'],
+            ] as const
+          ).map(([id, label]) => (
+            <button
+              type="button"
+              key={id}
+              className={btn(action === id)}
+              aria-pressed={action === id}
+              onClick={() => setAction(id)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </fieldset>
       <fieldset>
         <legend className="mb-2 text-sm font-semibold">{t.me.avatarBody}</legend>
         <div className="flex flex-wrap gap-2">
