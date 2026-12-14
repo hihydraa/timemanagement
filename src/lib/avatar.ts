@@ -1,7 +1,14 @@
 /** อวตาร 3D: รหัสตัวละคร/ทรงผม/ชุดที่ใช้ร่วมกันทั้งเซิร์ฟเวอร์และเว็บ (ป้ายชื่อไทยและไฟล์โมเดลอยู่ที่ apps/web/src/lib/avatarModels.ts) */
 export const CARTOON_BODY_IDS = ['cartoon-male', 'cartoon-female', 'cartoon-elf'] as const;
 export const BODY_IDS = ['female', 'male', 'nonbinary', ...CARTOON_BODY_IDS] as const;
-export const HAIR_IDS = ['bob', 'curly-elf', 'cartoon-swept'] as const;
+export const HAIR_IDS = [
+  'bob',
+  'curly-elf',
+  'cartoon-swept',
+  'cartoon-twins',
+  'cartoon-bob',
+  'cartoon-curls',
+] as const;
 export const OUTFIT_IDS = [
   'cape-vest-a',
   'cape-vest-b',
@@ -9,6 +16,9 @@ export const OUTFIT_IDS = [
   'ghost-b',
   'cartoon-blue',
   'cartoon-overalls',
+  'cartoon-forest',
+  'cartoon-berry',
+  'cartoon-stripe',
 ] as const;
 
 export type CartoonBodyId = (typeof CARTOON_BODY_IDS)[number];
@@ -21,7 +31,14 @@ export const MAX_SNAPSHOT_CHARS = 100_000;
 export const SNAPSHOT_RE = /^data:image\/(webp|png);base64,[A-Za-z0-9+/]+={0,2}$/;
 
 /** ราคาปลดล็อกด้วยแต้ม (ตัวละครพื้นฐานฟรี) — รหัสในคลัง/สมุดแต้มคือ `av:hair:<id>` และ `av:outfit:<id>` */
-export const HAIR_PRICES: Record<HairId, number> = { bob: 40, 'curly-elf': 80, 'cartoon-swept': 0 };
+export const HAIR_PRICES: Record<HairId, number> = {
+  bob: 40,
+  'curly-elf': 80,
+  'cartoon-swept': 0,
+  'cartoon-twins': 0,
+  'cartoon-bob': 0,
+  'cartoon-curls': 0,
+};
 export const OUTFIT_PRICES: Record<OutfitId, number> = {
   'cape-vest-a': 120,
   'cape-vest-b': 120,
@@ -29,6 +46,9 @@ export const OUTFIT_PRICES: Record<OutfitId, number> = {
   'ghost-b': 200,
   'cartoon-blue': 0,
   'cartoon-overalls': 0,
+  'cartoon-forest': 0,
+  'cartoon-berry': 0,
+  'cartoon-stripe': 0,
 };
 export const avatarItemId = (kind: 'hair' | 'outfit', id: string) => `av:${kind}:${id}`;
 export function avatarItemPrice(kind: 'hair' | 'outfit', id: string): number | undefined {
@@ -47,8 +67,8 @@ export function avatarItemsFit(
 ): boolean {
   const cartoon = isCartoonBody(body);
   return (
-    (!hair || (hair === 'cartoon-swept') === cartoon) &&
-    (!outfit || (outfit === 'cartoon-blue' || outfit === 'cartoon-overalls') === cartoon)
+    (!hair || hair.startsWith('cartoon-') === cartoon) &&
+    (!outfit || outfit.startsWith('cartoon-') === cartoon)
   );
 }
 

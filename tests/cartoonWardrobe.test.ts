@@ -30,3 +30,21 @@ it.each(['cartoon-male', 'cartoon-female', 'cartoon-elf'] as const)(
     });
   },
 );
+
+it.each(['cartoon-male', 'cartoon-female', 'cartoon-elf'] as const)(
+  'builds all new accessories as independent meshes for %s',
+  (body) => {
+    const parent = new Group();
+    for (const style of ['cartoon-bob', 'cartoon-twins', 'cartoon-curls'] as const)
+      sweptBun(parent, body, style);
+    for (const outfit of ['cartoon-berry', 'cartoon-forest', 'cartoon-stripe'] as const)
+      clothing(parent, body, outfit);
+    expect(parent.children).toHaveLength(6);
+    for (const group of parent.children) {
+      const box = new Box3().setFromObject(group, true);
+      expect(box.isEmpty()).toBe(false);
+      expect(box.min.y).toBeGreaterThan(0.3);
+      expect(box.max.y).toBeLessThan(2.3);
+    }
+  },
+);

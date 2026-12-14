@@ -33,7 +33,10 @@ export function currentAvatarBody(body: BodyId): CartoonBodyId {
 }
 
 export const HAIRS: readonly { id: HairId; th: string }[] = [
-  { id: 'cartoon-swept', th: 'ผมมวยปัดข้างสีน้ำตาลเข้ม' },
+  { id: 'cartoon-swept', th: 'ผมมวยปัดข้าง' },
+  { id: 'cartoon-twins', th: 'มวยคู่' },
+  { id: 'cartoon-bob', th: 'บ๊อบหน้าม้า' },
+  { id: 'cartoon-curls', th: 'หยิกฟู' },
   { id: 'bob', th: 'ทรงบ็อบ' },
   { id: 'curly-elf', th: 'ผมหยิก + หน้าเอลฟ์ (เปลี่ยนหน้าด้วย)' },
 ];
@@ -42,6 +45,9 @@ export const HAIRS: readonly { id: HairId; th: string }[] = [
 export const OUTFITS: readonly { id: OutfitId; th: string }[] = [
   { id: 'cartoon-blue', th: 'ชุดกะลาสีสีฟ้า' },
   { id: 'cartoon-overalls', th: 'ชุดเอี๊ยมยีนส์' },
+  { id: 'cartoon-forest', th: 'คาร์ดิแกนป่าเขียว' },
+  { id: 'cartoon-berry', th: 'เดรสโบว์เบอร์รี' },
+  { id: 'cartoon-stripe', th: 'เสื้อริ้วริมทะเล' },
   { id: 'cape-vest-a', th: 'ชุดคลุมแดง-กั๊ก' },
   { id: 'ghost-a', th: 'ชุดผี' },
 ];
@@ -59,6 +65,9 @@ export const resolveOutfit = (id: OutfitId): OutfitId => LEGACY_OUTFIT[id] ?? id
  * `replacesHead` = ชิ้นผมมีหน้ารวมอยู่ในชิ้นเดียว (แยกผมออกจากหัวไม่ได้) จึงต้องซ่อนหัวของตัวละครพื้นฐานแล้วใช้หัวนี้แทน
  */
 export const HAIR_PARTS: Record<HairId, { parts: readonly string[]; replacesHead: boolean }> = {
+  'cartoon-twins': { parts: [], replacesHead: false },
+  'cartoon-bob': { parts: [], replacesHead: false },
+  'cartoon-curls': { parts: [], replacesHead: false },
   'cartoon-swept': { parts: [], replacesHead: false },
   bob: { parts: ['tripo_part_0'], replacesHead: false },
   'curly-elf': { parts: ['tripo_part_0', 'tripo_part_2', 'tripo_part_3'], replacesHead: true },
@@ -66,6 +75,9 @@ export const HAIR_PARTS: Record<HairId, { parts: readonly string[]; replacesHead
 
 /** ชิ้นที่เป็นเสื้อผ้า (ชุดคลุม เสื้อ กั๊ก กางเกง แขนพอง / ชุดผี) */
 export const OUTFIT_PARTS: Record<OutfitId, readonly string[]> = {
+  'cartoon-forest': [],
+  'cartoon-berry': [],
+  'cartoon-stripe': [],
   'cartoon-blue': [],
   'cartoon-overalls': [],
   'cape-vest-a': [

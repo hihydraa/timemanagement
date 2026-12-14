@@ -1,5 +1,5 @@
 import * as T from 'three';
-import type { CartoonBodyId } from '../../../../../src/lib/avatar';
+import type { CartoonBodyId, HairId, OutfitId } from '../../../../../src/lib/avatar';
 
 type Point = [number, number, number];
 const { sin, cos, PI } = Math;
@@ -83,7 +83,7 @@ function lock(g: T.Group, color: string, points: Point[], width: number) {
   );
 }
 
-export function sweptBun(parent: T.Group, body: CartoonBodyId) {
+export function sweptBun(parent: T.Group, body: CartoonBodyId, style: HairId = 'cartoon-swept') {
   const g = mount(parent, 'cartoon-swept', fit[body].head);
   const dark = '#522625',
     mid = '#743831',
@@ -101,6 +101,48 @@ export function sweptBun(parent: T.Group, body: CartoonBodyId) {
     32,
   );
   oval(g, dark, [0, -0.18, -0.36], [0.86, 0.76, 0.67]);
+  if (style === 'cartoon-curls') {
+    for (let i = 0; i < 13; i++) {
+      const a = (tau * i) / 13;
+      oval(
+        g,
+        i % 2 ? mid : dark,
+        [0.82 * sin(a), 0.42 + 0.16 * cos(a), 0.77 * cos(a)],
+        [0.28, 0.27, 0.29],
+      );
+    }
+    for (let i = -2; i <= 2; i++)
+      oval(g, i % 2 ? mid : light, [i * 0.29, 0.86 - 0.06 * i * i, 0.32], [0.32, 0.28, 0.36]);
+    return;
+  }
+  if (style === 'cartoon-bob') {
+    for (const side of [-1, 1]) {
+      oval(g, dark, [side * 0.78, -0.01, -0.14], [0.29, 0.73, 0.6]);
+      for (let j = 0; j < 3; j++)
+        lock(
+          g,
+          j === 0 ? light : mid,
+          [
+            [side * 0.48, 0.77, 0.26],
+            [side * (0.8 + 0.06 * j), 0.33, 0.48 - 0.2 * j],
+            [side * (0.9 + 0.04 * j), -0.32, 0.43 - 0.2 * j],
+            [side * 0.84, -0.66, 0.32 - 0.2 * j],
+          ],
+          0.143,
+        );
+    }
+    oval(g, dark, [0, -0.27, -0.53], [0.92, 0.55, 0.52]);
+    for (let i = -3; i <= 3; i++) {
+      const x = i * 0.21;
+      oval(
+        g,
+        i % 2 ? mid : light,
+        [x, 0.565 - 0.035 * Math.abs(x), 0.773 - 0.53 * x * x],
+        [0.185, 0.315, 0.17],
+      );
+    }
+    return;
+  }
   lock(
     g,
     dark,
@@ -168,6 +210,21 @@ export function sweptBun(parent: T.Group, body: CartoonBodyId) {
     ],
     0.155,
   );
+  if (style === 'cartoon-twins') {
+    for (const side of [-1, 1]) {
+      oval(g, dark, [side * 0.78, 0.71, -0.2], [0.4, 0.405, 0.42]);
+      for (let j = 0; j < 5; j++) {
+        const a = (j * tau) / 5;
+        oval(
+          g,
+          j % 2 ? mid : light,
+          [side * 0.8 + 0.17 * sin(a), 0.73 + 0.17 * cos(a), -0.05],
+          [0.225, 0.216, 0.22],
+        );
+      }
+    }
+    return;
+  }
   oval(g, '#bd7830', [0, 0.84, -0.43], [0.39, 0.16, 0.36]);
   surface(
     g,
@@ -183,8 +240,13 @@ export function sweptBun(parent: T.Group, body: CartoonBodyId) {
   );
 }
 
-export function clothing(parent: T.Group, body: CartoonBodyId, denim: boolean) {
-  const g = mount(parent, denim ? 'cartoon-overalls' : 'cartoon-blue', fit[body].torso);
+export function clothing(parent: T.Group, body: CartoonBodyId, style: OutfitId | boolean) {
+  const denim = style === true || style === 'cartoon-overalls';
+  const g = mount(
+    parent,
+    typeof style === 'string' ? style : denim ? 'cartoon-overalls' : 'cartoon-blue',
+    fit[body].torso,
+  );
   const navy = '#263e62',
     cream = '#fceccd',
     blue = '#6ec0f2',
@@ -216,6 +278,47 @@ export function clothing(parent: T.Group, body: CartoonBodyId, denim: boolean) {
   }
   function band(color: string, lo: number, hi: number, lift: number) {
     surface(g, color, (u, v) => at(tau * u, lo + (hi - lo) * v, lift), 48, 12);
+  }
+  if (style === 'cartoon-forest') {
+    band('#437764', 0, 1, 0);
+    band('#295446', 0.015, 0.11, 0.03);
+    surface(g, cream, (u, v) => at((u - 0.5) * 1.65 * v, 0.49 + 0.495 * v, 0.04));
+    for (const s of [-1, 1]) {
+      surface(g, '#a6cba1', (u, v) => at(s * (0.8 * v + 0.09 * u), 0.48 + 0.49 * v, 0.06));
+      surface(g, '#295446', (u, v) => at(s * 0.56 + (u - 0.5) * 0.43, 0.18 + 0.17 * v, 0.052));
+    }
+    for (const y of [0.17, 0.32, 0.47]) oval(g, gold, at(0, y, 0.05), [0.065, 0.033, 0.06]);
+    return;
+  }
+  if (style === 'cartoon-stripe') {
+    band(cream, 0, 1, 0);
+    for (let j = 0; j < 5; j++) band(navy, 0.09 + 0.15 * j, 0.16 + 0.15 * j, 0.021);
+    band('#ce553c', 0.865, 0.96, 0.035);
+    surface(g, '#ce553c', (u, v) =>
+      at(-0.46 + (u - 0.5) * 0.46, 0.45 + 0.055 * Math.abs(u - 0.5) + 0.19 * v, 0.04),
+    );
+    return;
+  }
+  if (style === 'cartoon-berry') {
+    band('#c84b72', 0, 1, 0);
+    surface(
+      g,
+      '#b33865',
+      (u, v) => {
+        const a = tau * u,
+          r = 0.89 + (0.38 + 0.044 * cos(12 * a)) * (1 - v);
+        return [r * sin(a), -0.21 + 0.73 * v, r * cos(a)];
+      },
+      96,
+      24,
+    );
+    band('#792f50', 0.465, 0.56, 0.08);
+    for (const s of [-1, 1]) {
+      oval(g, cream, [s * 0.27, 0.85, 0.735], [0.31, 0.101, 0.145]);
+      oval(g, '#e98194', [s * 0.15, 0.746, 0.938], [0.185, 0.092, 0.102]);
+    }
+    oval(g, gold, [0, 0.75, 1.025], [0.072, 0.044, 0.055]);
+    return;
   }
   band(denim ? cream : blue, 0, 1, 0);
   band(denim ? jean : navy, 0.012, denim ? 0.245 : 0.083, 0.026);
