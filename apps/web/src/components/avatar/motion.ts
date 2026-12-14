@@ -72,9 +72,16 @@ const fits: Record<CartoonBodyId, Fit> = {
   },
 };
 
-function rigArm(root: T.Group, model: T.Object3D, arm: Arm, side: number) {
+function rigArm(root: T.Group, model: T.Object3D, arm: Arm, side: number, body: CartoonBodyId) {
   const get = (id: number) => model.getObjectByName('tripo_part_' + id) as T.Mesh;
   const source = get(arm.arm);
+  // The two human models were exported palms forward. The elf already has neutral wrists.
+  const rest =
+    body === 'cartoon-male'
+      ? { spread: 0.4, roll: 1.38, bend: 0.13 }
+      : body === 'cartoon-female'
+        ? { spread: 0.38, roll: 1.48, bend: 0.1 }
+        : { spread: 0.3, roll: 0, bend: 0 };
   const shoulder = new T.Bone(),
     elbow = new T.Bone();
   const a = new T.Vector3(...arm.shoulder),
@@ -87,7 +94,9 @@ function rigArm(root: T.Group, model: T.Object3D, arm: Arm, side: number) {
   shoulder.add(elbow);
   shoulder.attach(get(arm.sleeve));
   if (arm.arm === 11) shoulder.attach(get(51));
-  for (const id of arm.fingers) elbow.attach(get(id));
+  const wrist = new T.Bone();
+  elbow.add(wrist);
+  for (const id of arm.fingers) wrist.attach(get(id));
   // Bake quantized GLB positions into float coordinates before skinning the elbow.
   const geo = source.geometry.clone();
   for (const key of ['position', 'normal']) {
@@ -105,8 +114,9 @@ function rigArm(root: T.Group, model: T.Object3D, arm: Arm, side: number) {
   for (let i = 0; i < pos.count; i++) {
     const d = v.fromBufferAttribute(pos, i).sub(b).dot(upper);
     const w = T.MathUtils.smoothstep(d, -0.076, 0.076);
-    indices.push(0, 1, 0, 0);
-    weights.push(1 - w, w, 0, 0);
+    const roll = rest.roll && T.MathUtils.smoothstep(v.dot(lower), 0, 0.17);
+    indices.push(0, 1, 2, 0);
+    weights.push(1 - w, w * (1 - roll), w * roll, 0);
   }
   geo.setAttribute('skinIndex', new T.Uint16BufferAttribute(indices, 4));
   geo.setAttribute('skinWeight', new T.Float32BufferAttribute(weights, 4));
@@ -116,7 +126,7 @@ function rigArm(root: T.Group, model: T.Object3D, arm: Arm, side: number) {
   source.removeFromParent();
   root.add(skin);
   root.updateWorldMatrix(true, true);
-  skin.bind(new T.Skeleton([shoulder, elbow]));
+  skin.bind(new T.Skeleton([shoulder, elbow, wrist]));
   const target = new T.Vector3(),
     inv = new T.Quaternion();
   return (action: Action, t: number, mix: number) => {
@@ -145,11 +155,16 @@ function rigArm(root: T.Group, model: T.Object3D, arm: Arm, side: number) {
             ? 2.12
             : lift;
     const swing = 0.025 * Math.sin(t * 2 + side);
-    const angle = 0.3 + swing + lift * mix;
-    const reach = (clap ? 1.65 : think ? 1.75 : wave ? 0.52 : 0.16) * mix + 0.07;
+
+    const active = wave || think || clap || action === 'happy' || action === 'dance' ? mix : 0;
+    const angle = T.MathUtils.lerp(rest.spread, 0.3, active) + swing + lift * mix;
+    const reach =
+      (clap ? 1.65 : think ? 1.75 : wave ? 0.52 : 0.16) * mix +
+      0.07 -
+      (rest.roll ? (1 - active) * 0.26 : 0);
     target.set(side * Math.sin(angle), -Math.cos(angle), reach).normalize();
     shoulder.quaternion.setFromUnitVectors(upper, target);
-    const fore = 0.09 + bend * mix;
+    const fore = 0.09 - rest.bend * (1 - active) + bend * mix;
     target.set(
       side * (clap ? -0.84 - 0.62 * beat : think ? -0.79 : Math.sin(fore)),
       -Math.cos(fore),
@@ -158,6 +173,7 @@ function rigArm(root: T.Group, model: T.Object3D, arm: Arm, side: number) {
     if (clap || think) target.lerp(new T.Vector3(side * 0.09, -1, 0.22), 1 - mix);
     target.normalize();
     elbow.quaternion.setFromUnitVectors(lower, target);
+    wrist.quaternion.setFromAxisAngle(lower, side * rest.roll * (1 - active));
     elbow.quaternion.premultiply(inv.copy(shoulder.quaternion).invert());
   };
 }
@@ -172,7 +188,7 @@ export function createRig(parent: T.Group, model: T.Object3D, body: CartoonBodyI
   head.position.y = fit.neck;
   root.add(head);
   parent.updateMatrixWorld(true);
-  const arms = fit.arms.map((arm, i) => rigArm(root, model, arm, i ? 1 : -1));
+  const arms = fit.arms.map((arm, i) => rigArm(root, model, arm, i ? 1 : -1, body));
   const pieces: T.Object3D[] = [];
   model.traverse((o) => {
     if (o instanceof T.Mesh && new T.Box3().setFromObject(o, true).min.y > fit.neck - 0.045)
