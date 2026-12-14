@@ -10,6 +10,7 @@ import { useApp } from '../lib/appContext';
 import type { Honorific } from '../lib/game';
 import {
   BODIES,
+  currentAvatarBody,
   HAIRS,
   OUTFITS,
   resolveOutfit,
@@ -23,7 +24,7 @@ import { t } from '../lib/i18n';
 const AvatarViewer = lazy(() => import('../components/avatar/AvatarViewer'));
 
 type Choice = { body: BodyId; hair: HairId | null; outfit: OutfitId | null };
-const DEFAULT: Choice = { body: 'female', hair: null, outfit: null };
+const DEFAULT: Choice = { body: 'cartoon-female', hair: null, outfit: null };
 const keyOf = (c: Choice) => `${c.body}|${c.hair ?? ''}|${c.outfit ?? ''}`;
 type Status = 'idle' | 'saving' | 'saved' | 'failed';
 
@@ -64,10 +65,12 @@ export default function AvatarPage() {
             ].filter(Boolean),
           );
           saved.current = { key: keyOf(a), hasSnapshot: !!a.snapshot };
+          const body = currentAvatarBody(a.body);
+          const outfit = a.outfit ? resolveOutfit(a.outfit) : null;
           setChoice({
-            body: a.body,
-            hair: a.hair,
-            outfit: a.outfit ? resolveOutfit(a.outfit) : null,
+            body,
+            hair: avatarItemsFit(body, a.hair, null) ? a.hair : null,
+            outfit: avatarItemsFit(body, null, outfit) ? outfit : null,
           });
         } else setChoice(DEFAULT);
       })

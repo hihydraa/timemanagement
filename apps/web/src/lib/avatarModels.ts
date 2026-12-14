@@ -1,6 +1,12 @@
 /** แคตาล็อกโมเดล 3D: ตัวละคร / ทรงผม / เสื้อผ้า (ไฟล์อยู่ที่ apps/web/public/models/, ดู character/models/MANIFEST.md) */
 
-import { isCartoonBody, type BodyId, type HairId, type OutfitId } from '../../../../src/lib/avatar';
+import {
+  isCartoonBody,
+  type BodyId,
+  type CartoonBodyId,
+  type HairId,
+  type OutfitId,
+} from '../../../../src/lib/avatar';
 
 export type { BodyId, HairId, OutfitId };
 
@@ -12,14 +18,18 @@ export interface AvatarState {
   snapshot: string | null;
 }
 
-export const BODIES: readonly { id: BodyId; th: string }[] = [
-  { id: 'female', th: 'ตัวละครหญิง' },
-  { id: 'male', th: 'ตัวละครชาย' },
-  { id: 'nonbinary', th: 'ตัวละคร Non-binary' },
-  { id: 'cartoon-male', th: 'การ์ตูน Male' },
-  { id: 'cartoon-female', th: 'การ์ตูน Female' },
-  { id: 'cartoon-elf', th: 'การ์ตูน Unisex (Elf)' },
+export const BODIES: readonly { id: CartoonBodyId; th: string }[] = [
+  { id: 'cartoon-male', th: 'Male' },
+  { id: 'cartoon-female', th: 'Female' },
+  { id: 'cartoon-elf', th: 'Non-Binary' },
 ];
+
+export function currentAvatarBody(body: BodyId): CartoonBodyId {
+  if (isCartoonBody(body)) return body;
+  return { male: 'cartoon-male', female: 'cartoon-female', nonbinary: 'cartoon-elf' }[
+    body
+  ] as CartoonBodyId;
+}
 
 export const HAIRS: readonly { id: HairId; th: string }[] = [
   { id: 'cartoon-swept', th: 'ผมปัดฟูสีน้ำตาลเข้ม' },
