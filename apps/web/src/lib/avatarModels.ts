@@ -32,14 +32,14 @@ export function currentAvatarBody(body: BodyId): CartoonBodyId {
 }
 
 export const HAIRS: readonly { id: HairId; th: string }[] = [
-  { id: 'cartoon-swept', th: 'ผมปัดฟูสีน้ำตาลเข้ม' },
+  { id: 'cartoon-swept', th: 'ผมมวยปัดข้างสีน้ำตาลเข้ม' },
   { id: 'bob', th: 'ทรงบ็อบ' },
   { id: 'curly-elf', th: 'ผมหยิก + หน้าเอลฟ์ (เปลี่ยนหน้าด้วย)' },
 ];
 
 /** ชุดที่เลือกได้ในหน้าอวตาร (แบบ B หน้าตาเหมือน A ทุกอย่างและเป็นชิ้นเดียวแยกส่วนไม่ได้ จึงไม่ให้เลือกแล้ว) */
 export const OUTFITS: readonly { id: OutfitId; th: string }[] = [
-  { id: 'cartoon-blue', th: 'ชุดเสื้อสีฟ้า' },
+  { id: 'cartoon-blue', th: 'ชุดกะลาสีสีฟ้า' },
   { id: 'cartoon-overalls', th: 'ชุดเอี๊ยมยีนส์' },
   { id: 'cape-vest-a', th: 'ชุดคลุมแดง-กั๊ก' },
   { id: 'ghost-a', th: 'ชุดผี' },

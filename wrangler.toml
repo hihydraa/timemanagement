@@ -35,3 +35,6 @@ CONTACT_EMAIL = ""
 # MAX_USERS = "50"
 # MAX_TASKS_PER_USER = "3000"
 # PUSH_PER_USER_MONTHLY = "20"
+
+# PR previews serve built assets without production D1, R2 or secrets.
+[previews]
