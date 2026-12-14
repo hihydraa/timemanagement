@@ -96,3 +96,7 @@ export type AvatarColors = {
   skinColor?: (typeof SKIN_COLORS)[number] | null;
   hairColor?: (typeof HAIR_COLORS)[number] | null;
 };
+
+export const PET_IDS = ['cat', 'dog', 'rabbit'] as const;
+export type PetId = (typeof PET_IDS)[number];
+export type PetChoice = { pet?: PetId | null };

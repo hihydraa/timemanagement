@@ -10,6 +10,8 @@ import {
   HAIR_COLORS,
   SKIN_COLORS,
   type AvatarColors,
+  PET_IDS,
+  type PetChoice,
   HAIR_IDS,
   MAX_SNAPSHOT_CHARS,
   OUTFIT_IDS,
@@ -21,6 +23,7 @@ import { balanceOf, purchase } from './game';
 
 export const avatarInput = z
   .object({
+    pet: z.enum(PET_IDS).nullish(),
     hairColor: z.enum(HAIR_COLORS).nullish(),
     skinColor: z.enum(SKIN_COLORS).nullish(),
     body: z.enum(BODY_IDS),
@@ -39,13 +42,17 @@ export const avatarInput = z
     message: 'ทรงผมหรือชุดไม่รองรับตัวละครนี้',
   });
 
-export interface AvatarView extends AvatarColors {
+export interface AvatarView extends AvatarColors, PetChoice {
   body: (typeof BODY_IDS)[number];
   hair: (typeof HAIR_IDS)[number] | null;
   outfit: (typeof OUTFIT_IDS)[number] | null;
   snapshot: string | null;
 }
 
+function petChoice(value: string | null): PetChoice {
+  const pet = PET_IDS.find((id) => id === value);
+  return pet ? { pet } : {};
+}
 function colors(row: { hairColor: string | null; skinColor: string | null }): AvatarColors {
   const hairColor = HAIR_COLORS.find((c) => c === row.hairColor);
   const skinColor = SKIN_COLORS.find((c) => c === row.skinColor);
@@ -62,6 +69,7 @@ export async function getAvatar(db: Db, userId: string): Promise<AvatarView | nu
     outfit: r.outfit as AvatarView['outfit'],
     snapshot: r.snapshot,
     ...colors(r),
+    ...petChoice(r.pet),
   };
 }
 
@@ -107,6 +115,7 @@ export async function saveAvatar(
   check('outfit', input.outfit);
   const row = {
     body: input.body,
+    pet: input.pet === undefined ? (cur?.pet ?? null) : input.pet,
     hairColor: input.hairColor === undefined ? (cur?.hairColor ?? null) : input.hairColor,
     skinColor: input.skinColor === undefined ? (cur?.skinColor ?? null) : input.skinColor,
     hair: input.hair,
@@ -120,6 +129,7 @@ export async function saveAvatar(
     .onConflictDoUpdate({ target: avatarProfiles.userId, set: row });
   return {
     ...colors(row),
+    ...petChoice(row.pet),
     body: row.body,
     hair: row.hair,
     outfit: row.outfit,

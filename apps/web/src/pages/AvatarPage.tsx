@@ -6,6 +6,8 @@ import {
   SKIN_COLORS,
   HAIR_COLORS,
   type AvatarColors,
+  type PetChoice,
+  PET_IDS,
   avatarItemPrice,
   avatarItemsFit,
   isCartoonBody,
@@ -28,10 +30,11 @@ import { t } from '../lib/i18n';
 
 const AvatarViewer = lazy(() => import('../components/avatar/AvatarViewer'));
 
-type Choice = AvatarColors & { body: BodyId; hair: HairId | null; outfit: OutfitId | null };
+type Choice = AvatarColors &
+  PetChoice & { body: BodyId; hair: HairId | null; outfit: OutfitId | null };
 const DEFAULT: Choice = { body: 'cartoon-female', hair: null, outfit: null };
 const keyOf = (c: Choice) =>
-  `${c.body}|${c.hair ?? ''}|${c.outfit ?? ''}|${c.hairColor ?? ''}|${c.skinColor ?? ''}`;
+  `${c.body}|${c.hair ?? ''}|${c.outfit ?? ''}|${c.hairColor ?? ''}|${c.skinColor ?? ''}|${c.pet ?? ''}`;
 type Status = 'idle' | 'saving' | 'saved' | 'failed';
 
 /**
@@ -78,6 +81,7 @@ export default function AvatarPage() {
             body,
             skinColor: a.skinColor,
             hairColor: a.hairColor,
+            pet: a.pet,
             hair: avatarItemsFit(body, a.hair, null) ? a.hair : null,
             outfit: avatarItemsFit(body, null, outfit) ? outfit : null,
           });
@@ -196,6 +200,7 @@ export default function AvatarPage() {
             action={action}
             body={choice.body}
             hairColor={choice.hairColor}
+            pet={choice.pet}
             skinColor={choice.skinColor}
             hair={preview?.kind === 'hair' ? (preview.id as HairId) : choice.hair}
             outfit={preview?.kind === 'outfit' ? (preview.id as OutfitId) : choice.outfit}
@@ -204,6 +209,30 @@ export default function AvatarPage() {
         </Suspense>
       </div>
 
+      <fieldset>
+        <legend className="mb-2 text-sm font-semibold">สัตว์เลี้ยง</legend>
+        <div className="flex flex-wrap gap-2">
+          {[null, ...PET_IDS].map((pet) => {
+            const active = (choice.pet ?? null) === pet;
+            return (
+              <button
+                key={pet ?? 'none'}
+                type="button"
+                className={btn(active)}
+                aria-pressed={active}
+                onClick={() => {
+                  if (!active) {
+                    setPreview(null);
+                    pick({ ...choice, pet });
+                  }
+                }}
+              >
+                {pet ? { cat: 'แมวส้ม', dog: 'ลูกสุนัข', rabbit: 'กระต่ายขาว' }[pet] : 'ไม่มี'}
+              </button>
+            );
+          })}
+        </div>
+      </fieldset>
       <fieldset className="motion-reduce:hidden">
         <legend className="mb-2 text-sm font-semibold">ลองท่าทาง</legend>
         <div className="flex flex-wrap gap-2">
