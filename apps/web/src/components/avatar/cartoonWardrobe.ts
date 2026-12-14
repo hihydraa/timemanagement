@@ -1,77 +1,249 @@
-import * as THREE from 'three';
+import * as T from 'three';
+import type { CartoonBodyId } from '../../../../../src/lib/avatar';
 
-// Normalized avatar space keeps adjacent locks together even with different GLB pivots.
-export function sweepHair(material: THREE.MeshStandardMaterial) {
-  material.color.set('#94694f');
-  material.onBeforeCompile = (shader) => {
-    shader.vertexShader = shader.vertexShader.replace(
-      '#include <project_vertex>',
-      `
-      vec4 lockPosition = modelMatrix * vec4(transformed, 1.);
-      float tip = smoothstep(1.64, 2.03, lockPosition.y);
-      lockPosition.x += .135 * tip * tip;
-      lockPosition.y += tip * (.065 - .13 * lockPosition.x);
-      vec4 mvPosition = viewMatrix * lockPosition;
-      gl_Position = projectionMatrix * mvPosition;
-    `,
-    );
-  };
+type Point = [number, number, number];
+const { sin, cos, PI } = Math;
+const tau = 2 * PI;
+
+// Measurements in normalized, front-facing viewer space, taken from each GLB.
+type Fit = [...Point, ...Point];
+const fit: Record<CartoonBodyId, { head: Fit; torso: Fit }> = {
+  'cartoon-male': {
+    head: [0.01, 1.49, -0.025, 0.47, 0.49, 0.51],
+    torso: [0.02, 0.51, -0.038, 0.3, 0.6, 0.255],
+  },
+  'cartoon-female': {
+    head: [0, 1.59, 0.018, 0.373, 0.41, 0.425],
+    torso: [0, 0.81, 0.068, 0.25, 0.48, 0.217],
+  },
+  'cartoon-elf': {
+    head: [-0.008, 1.45, 0.012, 0.485, 0.54, 0.54],
+    torso: [0, 0.485, 0.114, 0.257, 0.58, 0.252],
+  },
+};
+
+function mount(parent: T.Group, name: string, [x, y, z, w, h, d]: Fit) {
+  const group = new T.Group();
+  group.name = name;
+  group.position.set(x, y, z);
+  group.scale.set(w, h, d);
+  parent.add(group);
+  return group;
 }
 
-// Pattern the actual garment surface, including sides and back. No floating panels.
-export function fitShirt(shirt: THREE.Mesh, denim: boolean) {
-  const box = new THREE.Box3().setFromObject(shirt, true);
-  const material = shirt.material;
-  if (!(material instanceof THREE.MeshStandardMaterial)) return;
-  material.map = null;
-  material.customProgramCacheKey = () => (denim ? 'bib' : 'sailor');
-  material.onBeforeCompile = (shader) => {
-    shader.uniforms.origin = { value: box.getCenter(new THREE.Vector3()) };
-    shader.uniforms.extent = { value: box.getSize(new THREE.Vector3()) };
-    shader.vertexShader =
-      'uniform vec3 origin, extent; varying vec3 cloth;\n' +
-      shader.vertexShader.replace(
-        '#include <project_vertex>',
-        `
-        cloth = (vec3(modelMatrix * vec4(transformed, 1.)) - origin) / extent;
-        cloth.y += .5;
-        #include <project_vertex>
-      `,
-      );
-    shader.fragmentShader =
-      'varying vec3 cloth;\n' +
-      shader.fragmentShader.replace(
-        '#include <map_fragment>',
-        `
-      float x = abs(cloth.x), y = cloth.y;
-      vec3 cream = vec3(.98,.84,.62);
-      vec3 indigo = vec3(.044,.115,.235);
-      vec3 fabric = vec3(.155,.53,.89);
-      float edge = max(fwidth(x),fwidth(y));
-      ${
-        denim
-          ? `
-        float strap = abs(x - (.18 + .09 * (y-.52))) - .055;
-        float bib = max(y-.55,x-.26);
-        float cut = min(min(bib,strap), y-.23);
-        fabric = mix(indigo,cream,smoothstep(-edge,edge,cut));
-        if(abs(cut+.018)<.006) fabric = vec3(.42,.34,.20);
-        if(cloth.z>0.) {
-          float pocket = max(x-.126, max(y-.412,.222+x*.38-y));
-          if(pocket<0.) fabric = vec3(.077,.19,.34);
-          if(abs(pocket+.014)<.006) fabric = vec3(.68,.46,.19);
-          if(distance(vec2(x,y), vec2(.18,.51))<.033) fabric=vec3(1.,.55,.095);
-        }
-      `
-          : `
-        float collar = y - .73 - .65*x;
-        if(collar>0. || y<.08) fabric=indigo;
-        if(abs(collar-.045)<.014 || abs(y-.13)<.019) fabric=cream;
-        if(cloth.z>0. && x<.019 && y>.42 && y<.69 && cos(y*62.)>.55) fabric=cream;
-      `
+function piece(group: T.Group, geo: T.BufferGeometry, color: string) {
+  const mat = new T.MeshStandardMaterial({ color, roughness: 0.78, side: T.DoubleSide });
+  const mesh = new T.Mesh(geo, mat);
+  mesh.userData.wardrobe = true;
+  group.add(mesh);
+  return mesh;
+}
+
+function oval(g: T.Group, color: string, position: Point, size: Point) {
+  const mesh = piece(g, new T.SphereGeometry(1, 28, 18), color);
+  mesh.position.set(...position);
+  mesh.scale.set(...size);
+  return mesh;
+}
+
+// Parametric strips for the crown, fabric and raised trims.
+function surface(g: T.Group, color: string, fn: (u: number, v: number) => Point, n = 48, m = 18) {
+  const xyz: number[] = [],
+    indices: number[] = [];
+  for (let j = 0; j <= m; j++)
+    for (let i = 0; i <= n; i++) {
+      xyz.push(...fn(i / n, j / m));
+      const a = j * (n + 1) + i;
+      if (i < n && j < m) indices.push(a, a + 1, a + n + 1, a + 1, a + n + 2, a + n + 1);
+    }
+  const geo = new T.BufferGeometry();
+  geo.setAttribute('position', new T.Float32BufferAttribute(xyz, 3));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  piece(g, geo, color);
+}
+
+function lock(g: T.Group, color: string, points: Point[], width: number) {
+  const path = new T.CatmullRomCurve3(points.map((p) => new T.Vector3(...p)));
+  const frames = path.computeFrenetFrames(24, false);
+  surface(
+    g,
+    color,
+    (u, v) => {
+      const k = Math.round(v * 24);
+      const r = width * Math.pow(Math.max(0, sin(PI * v)), 0.68) * (1.23 - 0.55 * v);
+      return path
+        .getPointAt(v)
+        .addScaledVector(frames.normals[k]!, r * cos(tau * u))
+        .addScaledVector(frames.binormals[k]!, r * sin(tau * u))
+        .toArray();
+    },
+    16,
+    24,
+  );
+}
+
+export function sweptBun(parent: T.Group, body: CartoonBodyId) {
+  const g = mount(parent, 'cartoon-swept', fit[body].head);
+  const dark = '#522625',
+    mid = '#743831',
+    light = '#884437';
+  surface(
+    g,
+    dark,
+    (u, v) => {
+      const a = tau * u;
+      const t = v * (1.93 - 0.65 * cos(a) - 0.13 * cos(2 * a));
+      const r = sin(t) * (1 + 0.018 * sin(14 * a + t * 3));
+      return [r * sin(a), cos(t), r * cos(a)];
+    },
+    80,
+    32,
+  );
+  oval(g, dark, [0, -0.18, -0.36], [0.86, 0.76, 0.67]);
+  lock(
+    g,
+    dark,
+    [
+      [0.46, 0.65, 0.48],
+      [0.1, 0.59, 0.78],
+      [-0.31, 0.43, 0.81],
+      [-0.72, 0.25, 0.55],
+    ],
+    0.135,
+  );
+  for (const side of [-1, 1]) {
+    lock(
+      g,
+      mid,
+      [
+        [0.1, 0.88, 0.15],
+        [side * 0.65, 0.65, 0.32],
+        [side * 0.89, 0.22, 0.34],
+        [side * 0.82, -0.23, 0.36],
+      ],
+      0.173,
+    );
+    lock(
+      g,
+      dark,
+      [
+        [side * 0.6, 0.55, 0.42],
+        [side * 0.8, 0.35, 0.48],
+        [side * 0.84, -0.14, 0.39],
+      ],
+      0.108,
+    );
+  }
+  lock(
+    g,
+    mid,
+    [
+      [0.43, 0.74, 0.25],
+      [0.13, 0.79, 0.6],
+      [-0.43, 0.54, 0.73],
+      [-0.85, 0.25, 0.47],
+    ],
+    0.215,
+  );
+  lock(
+    g,
+    light,
+    [
+      [0.39, 0.75, 0.31],
+      [0.04, 0.9, 0.47],
+      [-0.48, 0.75, 0.54],
+      [-0.87, 0.44, 0.35],
+    ],
+    0.145,
+  );
+  lock(
+    g,
+    mid,
+    [
+      [0.18, 0.78, 0.44],
+      [0.48, 0.65, 0.65],
+      [0.74, 0.46, 0.48],
+      [0.88, 0.16, 0.29],
+    ],
+    0.155,
+  );
+  oval(g, '#bd7830', [0, 0.84, -0.43], [0.39, 0.16, 0.36]);
+  surface(
+    g,
+    mid,
+    (u, v) => {
+      const a = tau * u,
+        t = PI * v;
+      const r = sin(t) * (0.44 + 0.022 * cos(9 * a + 3 * t));
+      return [r * sin(a), 1.085 + 0.38 * cos(t), -0.51 + r * cos(a)];
+    },
+    64,
+    26,
+  );
+}
+
+export function clothing(parent: T.Group, body: CartoonBodyId, denim: boolean) {
+  const g = mount(parent, denim ? 'cartoon-overalls' : 'cartoon-blue', fit[body].torso);
+  const navy = '#263e62',
+    cream = '#fceccd',
+    blue = '#6ec0f2',
+    jean = '#3b5f85',
+    gold = '#efb54d';
+  // Closed hem, rounded waist, shoulder slope and neck opening.
+  const profile: [number, number][] = [
+    [0, 0.0],
+    [0.006, 0.94],
+    [0.035, 1],
+    [0.13, 0.995],
+    [0.52, 0.84],
+    [0.78, 0.88],
+    [0.87, 0.85],
+    [0.965, 0.46],
+    [0.995, 0.34],
+    [1, 0],
+  ];
+  function radius(y: number) {
+    const i = profile.findIndex(([h]) => h >= y);
+    if (i <= 0) return 0;
+    const [a, r] = profile[i - 1]!,
+      [b, s] = profile[i]!;
+    return T.MathUtils.lerp(r, s, (y - a) / (b - a));
+  }
+  function at(a: number, y: number, lift = 0): Point {
+    const r = radius(y) + lift;
+    return [sin(a) * r, y, cos(a) * r];
+  }
+  function band(color: string, lo: number, hi: number, lift: number) {
+    surface(g, color, (u, v) => at(tau * u, lo + (hi - lo) * v, lift), 48, 12);
+  }
+  band(denim ? cream : blue, 0, 1, 0);
+  band(denim ? jean : navy, 0.012, denim ? 0.245 : 0.083, 0.026);
+  band(cream, 0.093, 0.109, 0.032);
+  if (denim) {
+    for (const face of [0, PI]) {
+      surface(g, jean, (u, v) => at(face + (u - 0.5) * 1.32, 0.21 + 0.38 * v, 0.043));
+      for (const side of [-1, 1]) {
+        surface(g, jean, (u, v) =>
+          at(
+            face + side * (0.47 + (PI / 2 - 0.47) * v * v * v) + (u - 0.5) * 0.29,
+            0.55 + 0.39 * sin((v * PI) / 2),
+            0.062,
+          ),
+        );
       }
-      diffuseColor.rgb = fabric;
-    `,
-      );
-  };
+    }
+    surface(g, '#527aa0', (u, v) =>
+      at((u - 0.5) * 0.67, 0.285 + 0.055 * Math.abs(2 * u - 1) * (1 - v) + 0.17 * v, 0.077),
+    );
+    for (const s of [-1, 1]) oval(g, gold, at(s * 0.47, 0.56, 0.086), [0.079, 0.039, 0.08]);
+  } else {
+    const collar = (a: number) => 0.71 + 0.145 * Math.abs(sin(a)) + 0.075 * (1 - cos(a));
+    surface(g, navy, (u, v) => {
+      const a = tau * u;
+      return at(a, T.MathUtils.lerp(collar(a), 0.99, v), 0.048);
+    });
+    surface(g, cream, (u, v) => at(tau * u, collar(tau * u) + 0.022 + 0.018 * v, 0.061));
+    for (const y of [0.38, 0.5, 0.62]) oval(g, gold, at(0, y, 0.03), [0.051, 0.026, 0.056]);
+  }
 }

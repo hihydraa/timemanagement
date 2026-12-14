@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import { isCartoonBody, type CartoonBodyId } from '../../../../../src/lib/avatar';
-import { fitShirt, sweepHair } from './cartoonWardrobe';
+import { clothing, sweptBun } from './cartoonWardrobe';
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
@@ -87,14 +87,17 @@ const cartoonParts: Record<
     yaw: -Math.PI / 2,
   },
   'cartoon-female': {
-    hair: [3, 5, 7, 8, 11, 19, 29, 37],
+    hair: [0, 3, 5, 7, 8, 11, 19, 29, 37],
     sleeves: [14, 26],
     shirt: 1,
     trousers: [4, 6],
     yaw: -Math.PI / 2,
   },
   'cartoon-elf': {
-    hair: [2, 6, 8, 9, 10, 13, 16, 18, 19, 20, 21, 23, 25, 27, 29, 31, 36, 37, 38, 40, 41, 44, 45],
+    hair: [
+      2, 6, 8, 9, 10, 16, 18, 19, 20, 21, 23, 25, 27, 29, 31, 32, 33, 36, 37, 38, 40, 41, 43, 44,
+      45, 46, 49, 51, 55, 57, 58, 62, 65, 66,
+    ],
     sleeves: [24, 26],
     shirt: 0,
     trousers: [5, 7, 59, 60],
@@ -103,11 +106,19 @@ const cartoonParts: Record<
 };
 
 function styleCartoon(
+  parent: THREE.Group,
   gltfRoot: THREE.Object3D,
   body: CartoonBodyId,
   hair: HairId | null,
   outfit: OutfitId | null,
 ) {
+  const wardrobe = new THREE.Group();
+  wardrobe.matrixAutoUpdate = false;
+  wardrobe.matrix.copy(parent.matrix).invert();
+  parent.add(wardrobe);
+  if (hair === 'cartoon-swept') sweptBun(wardrobe, body);
+  if (outfit === 'cartoon-blue' || outfit === 'cartoon-overalls')
+    clothing(wardrobe, body, outfit === 'cartoon-overalls');
   const parts = cartoonParts[body];
   const hairNames = new Set(parts.hair.map((id) => `tripo_part_${id}`));
   const trousers = new Set(parts.trousers.map((id) => `tripo_part_${id}`));
@@ -116,11 +127,11 @@ function styleCartoon(
     if (!(object instanceof THREE.Mesh) || !(object.material instanceof THREE.MeshStandardMaterial))
       return;
     if (hair === 'cartoon-swept' && hairNames.has(object.name)) {
-      sweepHair(object.material);
+      object.visible = false;
     }
     if (outfit !== 'cartoon-blue' && outfit !== 'cartoon-overalls') return;
     const denim = outfit === 'cartoon-overalls';
-    if (object.name === shirtName) fitShirt(object, denim);
+    if (object.name === shirtName) object.visible = false;
     else if (
       trousers.has(object.name) ||
       parts.sleeves.some((id) => object.name === `tripo_part_${id}`)
@@ -136,8 +147,8 @@ function styleCartoon(
 /** ถ่ายภาพตัวละครจากกล้องมุมมาตรฐาน (ไม่ใช่มุมที่ผู้ใช้หมุนไว้) ครอปกึ่งกลางเป็นภาพโปร่งใส */
 function takeSnapshot(r: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera) {
   const snapCam = camera.clone();
-  snapCam.position.set(0, 1.1, 4.65);
-  snapCam.lookAt(0, 1, 0);
+  snapCam.position.set(0, 1.13, 4.9);
+  snapCam.lookAt(0, 1.07, 0);
   snapCam.updateMatrixWorld(true);
   r.render(scene, snapCam); // ต้องดึงภาพทันทีในรอบเดียวกับที่ render ไม่งั้นบัฟเฟอร์ถูกล้าง
   const src = r.domElement;
@@ -158,6 +169,7 @@ function disposeAvatar(ctx: { scene: THREE.Scene; main: THREE.Group | null }) {
     ctx.main.traverse((object) => {
       if (object instanceof THREE.Mesh && object.material instanceof THREE.Material)
         object.material.dispose();
+      if (object instanceof THREE.Mesh && object.userData.wardrobe) object.geometry.dispose();
     });
     ctx.main = null;
   }
@@ -203,16 +215,16 @@ export default function AvatarViewer({
     mount.appendChild(renderer.domElement);
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(30, 1, 0.01, 100);
-    camera.position.set(0, 1.1, 4.65);
+    camera.position.set(0, 1.13, 4.9);
     scene.add(new THREE.HemisphereLight(0xffffff, 0x8899aa, 2.2));
     const sun = new THREE.DirectionalLight(0xffffff, 1.6);
     sun.position.set(2, 4, 3);
     scene.add(sun);
     const controls = new OrbitControls(camera, renderer.domElement);
-    controls.target.set(0, 1, 0);
+    controls.target.set(0, 1.07, 0);
     controls.enableDamping = true;
     controls.enablePan = false;
-    controls.minDistance = 4.56;
+    controls.minDistance = 4.84;
     controls.update();
 
     const resize = () => {
@@ -286,7 +298,7 @@ export default function AvatarViewer({
         m.material = mat;
       });
       if (cartoon) {
-        styleCartoon(model, body, hair, outfit);
+        styleCartoon(main, model, body, hair, outfit);
       }
       ctx.scene.add(main);
       ctx.main = main;
