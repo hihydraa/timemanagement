@@ -1,3 +1,4 @@
+import { taskFeedback } from './celebrate';
 import { clearApiCache } from './pwa';
 import { t } from './i18n';
 import type { AvatarState, BodyId, HairId, OutfitId } from './avatarModels';
@@ -79,15 +80,6 @@ function gotPoints(points: number | undefined) {
   }
 }
 
-/** แจ้ง UI ว่ามีงานเสร็จ (CelebrateToast ฟัง event นี้) */
-function celebrate() {
-  try {
-    window.dispatchEvent(new Event('dobby:celebrate'));
-  } catch {
-    /* ไม่มี window (เช่นตอน test) */
-  }
-}
-
 export const api = {
   me: () => req<{ user: User }>('GET', '/api/me').then((r) => r.user),
   /** ตอบ 200 เสมอ: user = null เมื่อยังไม่ล็อกอิน (ไม่มี 401 ใน console) */
@@ -114,13 +106,15 @@ export const api = {
   createTask: (p: TaskPayload, src?: 'quick') =>
     req<{ task: Task; points?: number }>('POST', `/api/tasks${src ? `?src=${src}` : ''}`, p).then(
       (r) => {
+        taskFeedback({ kind: 'created', id: r.task.id, points: r.points });
         gotPoints(r.points);
         return r.task;
       },
     ),
   updateTask: (id: string, p: TaskPayload) =>
     req<{ task: Task; points?: number }>('PATCH', `/api/tasks/${id}`, p).then((r) => {
-      if (p.status === 'done') celebrate();
+      if (p.status === 'done') taskFeedback({ kind: 'done', id: r.task.id, points: r.points });
+      else if (p.status) taskFeedback({ kind: 'reopened', id: r.task.id });
       gotPoints(r.points);
       return r.task;
     }),
@@ -155,7 +149,7 @@ export const api = {
   overview: (days: number) => req<OverviewStats>('GET', `/api/stats/overview?days=${days}`),
   completeTask: (id: string) =>
     req<{ task: Task; points?: number }>('POST', `/api/tasks/${id}/complete`).then((r) => {
-      celebrate();
+      taskFeedback({ kind: 'done', id: r.task.id, points: r.points });
       gotPoints(r.points);
       return r.task;
     }),

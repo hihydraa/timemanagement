@@ -1,36 +1,81 @@
+import { useEffect, useState } from 'react';
 import { useApp } from '../lib/appContext';
 import { isCornerVisible, useAvatarSnapshot } from '../lib/avatarSnapshot';
-import { useCelebrateMessage } from '../lib/celebrate';
+import { useSpeech } from '../lib/celebrate';
 import Mascot from './Mascot';
 
-/**
- * Dobby ประจำมุมขวาล่าง: อยู่ค้างตลอดทุกหน้า
- * - ไม่มีตัวละครอวตารที่มุมนั้น: Dobby อยู่มุมขวาล่าง ทำงานเสร็จ = เปลี่ยนท่า + กล่องคำพูดฉลอง ~2.6 วินาที
- * - มีตัวละครอวตาร (ดู avatar/AvatarCorner): Dobby ยืนข้างตัวละคร (ซ้ายมือ) ส่วนกล่องคำพูดฉลองเป็นของตัวละคร
- */
-export default function CelebrateToast() {
-  const { call, route } = useApp();
-  const snapshot = useAvatarSnapshot();
-  const msg = useCelebrateMessage(call);
-  const withAvatar = isCornerVisible(route, snapshot);
-  const pos = withAvatar
-    ? 'bottom-24 right-[7rem] md:bottom-4 md:right-40'
-    : 'bottom-24 right-3 md:bottom-4 md:right-4';
+function Reveal({ text }: { text: string }) {
+  const [count, setCount] = useState(0);
+  useEffect(() => {
+    const parts = Array.from(
+      new Intl.Segmenter('th', { granularity: 'grapheme' }).segment(text),
+      (x) => x.index + x.segment.length,
+    );
+    let i = 0;
+    const timer = window.setInterval(() => {
+      setCount(parts[i++] ?? text.length);
+      if (i >= parts.length) window.clearInterval(timer);
+    }, 25);
+    return () => window.clearInterval(timer);
+  }, [text]);
   return (
-    <div className={`pointer-events-none fixed z-30 ${pos}`}>
-      {msg && !withAvatar && (
-        <p
-          role="status"
-          aria-live="polite"
-          className="absolute bottom-full right-0 mb-1 w-max max-w-[12rem] animate-pop rounded-2xl rounded-br-sm border border-brand-200 bg-white px-3 py-2 text-sm font-semibold text-brand-700 shadow-soft dark:border-brand-700 dark:bg-slate-800 dark:text-brand-300"
-        >
-          {msg}
-        </p>
+    <>
+      {text.slice(0, count)}
+      <span style={{ visibility: 'hidden' }}>{text.slice(count)}</span>
+    </>
+  );
+}
+
+export default function CelebrateToast() {
+  const { call, route, user } = useApp();
+  const withAvatar = isCornerVisible(route, useAvatarSnapshot());
+  const { speech: s, animate } = useSpeech(call, user.id);
+  const pose =
+    s?.kind === 'created'
+      ? 'plan'
+      : s?.kind === 'morning'
+        ? 'morning'
+        : s?.kind === 'deadline'
+          ? 'deadline'
+          : s?.kind === 'rest'
+            ? 'rest'
+            : s
+              ? 'done'
+              : 'hello';
+  const pos = withAvatar ? 'right-[7rem] md:right-40' : 'right-3 md:right-4';
+  return (
+    <div
+      className={`pointer-events-none fixed z-30 bottom-24 md:bottom-4 ${pos} ${animate && s ? 'dobby-live' : ''}`}
+    >
+      <div role="status" aria-live="polite" aria-atomic="true" className="sr-only">
+        {s && `Dobby: ${s.text}${s.points ? ' +' + s.points + ' แต้ม' : ''}`}
+      </div>
+      {s && (
+        <div key={s.serial} aria-hidden="true" className="dobby-speech">
+          <div className="flex items-center gap-2 text-xs font-bold">
+            <span className="dobby-mark">✦</span>Dobby
+            {s.points > 0 && <span className="dobby-gain">+{s.points} แต้ม</span>}
+          </div>
+          <p className="mt-1 text-sm font-semibold leading-relaxed">
+            {animate && typeof Intl.Segmenter === 'function' ? <Reveal text={s.text} /> : s.text}
+          </p>
+          {animate &&
+            pose === 'done' &&
+            Array.from({ length: s.kind === 'clear' ? 16 : 5 }, (_, i) => (
+              <i
+                key={i}
+                style={{ left: 5 + ((i * 37) % 90) + '%', animationDelay: i * 0.07 + 's' }}
+              >
+                {s.kind === 'clear' ? '▪' : '✦'}
+              </i>
+            ))}
+        </div>
       )}
       <Mascot
-        pose={msg ? 'done' : 'hello'}
+        key={'pose-' + (s?.serial ?? 0)}
+        pose={pose}
         height={withAvatar ? 72 : 88}
-        className={`drop-shadow-lg ${msg ? 'animate-pop' : ''}`}
+        className="drop-shadow-lg"
       />
     </div>
   );

@@ -1,3 +1,4 @@
+import { motionAllowed, changeMotion } from '../lib/celebrate';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import {
   avatarItemId,
@@ -33,7 +34,7 @@ type Status = 'idle' | 'saving' | 'saved' | 'failed';
  * เลือกแล้วบันทึกทันที และบันทึกซ้ำพร้อมภาพนิ่งเมื่อโมเดลโหลดเสร็จ (ภาพนี้ใช้แสดงมุมขวาล่าง)
  */
 export default function AvatarPage() {
-  const { game, setGame } = useApp();
+  const { game, setGame, user } = useApp();
   const [shop, setShop] = useState<AvatarShop>({ owned: [], balance: 0 });
   /** ของที่เลือกไว้อยู่แล้วในบัญชีก่อนมีระบบแต้ม (ใช้ต่อได้ ไม่ต้องซื้อ) */
   const [grand, setGrand] = useState<string[]>([]);
@@ -294,6 +295,14 @@ export default function AvatarPage() {
         </div>
       )}
 
+      <label className="flex items-center gap-2 text-sm">
+        <input
+          type="checkbox"
+          defaultChecked={motionAllowed(user.id)}
+          onChange={(e) => changeMotion(user.id, e.target.checked)}
+        />
+        แสดงเอฟเฟกต์บทพูดของ Dobby บนอุปกรณ์นี้
+      </label>
       <NameForm
         key={game?.profile ? 'set' : 'new'}
         initialName={game?.profile?.displayName ?? ''}

@@ -179,3 +179,100 @@
     font-size: 1rem;
   }
 }
+
+.dobby-speech {
+  position: absolute;
+  bottom: calc(100% + 12px);
+  right: 0;
+  width: max-content;
+  max-width: min(17rem, calc(100vw - 8rem));
+  background: var(--surface);
+  color: var(--brand-strong);
+  border: 1.5px solid var(--brand);
+  border-radius: 20px 20px 10px 20px;
+  padding: 12px 16px;
+  box-shadow: 0 6px 24px #132d2224;
+  overflow-wrap: anywhere;
+  transform-origin: 90% 100%;
+}
+.dobby-speech::after {
+  content: '';
+  position: absolute;
+  right: 19px;
+  bottom: -8px;
+  width: 14px;
+  height: 14px;
+  background: var(--surface);
+  border: solid var(--brand);
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg);
+}
+.dobby-mark,
+.dobby-speech i {
+  color: #df982b;
+  font-style: normal;
+  font-size: 16px;
+}
+.dobby-gain {
+  margin-left: auto;
+  border-radius: 99px;
+  padding: 2px 9px;
+  color: #714613;
+  background: #ffedbb;
+}
+.dobby-speech i {
+  position: absolute;
+  top: 0;
+  opacity: 0;
+}
+.dobby-speech i:nth-child(even) {
+  color: #66ad83;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .dobby-live .dobby-speech {
+    animation: dobby-in 0.32s ease-out both;
+  }
+  .dobby-live img {
+    animation: dobby-hop 0.62s ease-out;
+  }
+  .dobby-live .dobby-gain {
+    animation: dobby-in 0.45s 0.2s both;
+  }
+  .dobby-live i {
+    animation: dobby-stars 1.45s both;
+  }
+}
+@keyframes dobby-in {
+  0% {
+    opacity: 0;
+    transform: scale(0.8) translateY(9px);
+  }
+  75% {
+    transform: scale(1.035);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes dobby-hop {
+  35% {
+    transform: translateY(-9px) rotate(-5deg);
+  }
+  70% {
+    transform: rotate(3deg);
+  }
+}
+@keyframes dobby-stars {
+  0% {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+  35% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-54px) rotate(155deg);
+  }
+}
