@@ -1,0 +1,1 @@
+ALTER TABLE `avatar_profiles` ADD `pet` text;

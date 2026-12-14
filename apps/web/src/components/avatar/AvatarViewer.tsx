@@ -1,5 +1,6 @@
 import { tint } from './tint';
-import type { AvatarColors } from '../../../../../src/lib/avatar';
+import { createPet } from './pet';
+import type { AvatarColors, PetChoice } from '../../../../../src/lib/avatar';
 import { createRig, type Action } from './motion';
 import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
@@ -197,6 +198,7 @@ export default function AvatarViewer({
   body,
   hair,
   outfit,
+  pet,
   skinColor,
   hairColor,
   action = 'idle',
@@ -204,20 +206,22 @@ export default function AvatarViewer({
   motion = true,
   onReady,
   onSnapshot,
-}: AvatarColors & {
-  action?: Action;
-  compact?: boolean;
-  motion?: boolean;
-  onReady?: () => void;
-  body: BodyId;
-  hair: HairId | null;
-  outfit: OutfitId | null;
-  /** เรียกทุกครั้งที่โหลดตัวละครครบ พร้อมภาพนิ่ง (data URL) และตัวเลือกที่ถ่ายภาพนั้น */
-  onSnapshot?: (
-    dataUrl: string,
-    sel: AvatarColors & { body: BodyId; hair: HairId | null; outfit: OutfitId | null },
-  ) => void;
-}) {
+}: AvatarColors &
+  PetChoice & {
+    action?: Action;
+    compact?: boolean;
+    motion?: boolean;
+    onReady?: () => void;
+    body: BodyId;
+    hair: HairId | null;
+    outfit: OutfitId | null;
+    /** เรียกทุกครั้งที่โหลดตัวละครครบ พร้อมภาพนิ่ง (data URL) และตัวเลือกที่ถ่ายภาพนั้น */
+    onSnapshot?: (
+      dataUrl: string,
+      sel: AvatarColors &
+        PetChoice & { body: BodyId; hair: HairId | null; outfit: OutfitId | null },
+    ) => void;
+  }) {
   const behavior = useRef({ action, motion, onReady });
   behavior.current = { action, motion, onReady };
   const onSnapshotRef = useRef(onSnapshot);
@@ -345,15 +349,23 @@ export default function AvatarViewer({
         mat.clippingPlanes = cut;
         m.material = mat;
       });
+      const stage = new THREE.Group();
+      stage.add(main);
       ctx.rig = undefined;
       if (cartoon) {
         styleCartoon(main, model, body, hair, outfit);
         tint(main, body, cartoonParts[body].hair, { skinColor, hairColor });
-        ctx.rig = createRig(main, model, body);
+        const pose = createRig(main, model, body);
+        const companion = pet ? createPet(stage, pet) : null;
+        if (pet) stage.position.x = -0.085;
+        ctx.rig = (a, t, still) => {
+          pose(a, t, still);
+          companion?.(a, t, still);
+        };
         ctx.rig('idle', 0, true);
       }
-      ctx.scene.add(main);
-      ctx.main = main;
+      ctx.scene.add(stage);
+      ctx.main = stage;
       behavior.current.onReady?.();
 
       if (outfitGltf && outfitId) {
@@ -374,7 +386,8 @@ export default function AvatarViewer({
             if (!isCurrent()) return;
             ctx.rig?.('idle', 0, true);
             const url = takeSnapshot(ctx.renderer, ctx.scene, ctx.camera);
-            if (url) onSnapshotRef.current?.(url, { body, hair, outfit, skinColor, hairColor });
+            if (url)
+              onSnapshotRef.current?.(url, { body, hair, outfit, skinColor, hairColor, pet });
           }),
         );
       }
@@ -382,7 +395,7 @@ export default function AvatarViewer({
     return () => {
       cancelled = true;
     };
-  }, [body, hair, outfit, skinColor, hairColor]);
+  }, [body, hair, outfit, skinColor, hairColor, pet]);
 
   return (
     <div

@@ -232,3 +232,24 @@ it.each(['cartoon-male', 'cartoon-female', 'cartoon-elf'])(
     }
   },
 );
+
+it.each(['cat', 'dog', 'rabbit'])(
+  'keeps %s private, allows changing outfits and removing the pet',
+  async (pet) => {
+    const base = {
+      body: 'cartoon-female',
+      hair: 'cartoon-bob',
+      skinColor: '#945434',
+      outfit: 'cartoon-berry',
+      snapshot: SNAP,
+    };
+    expect((await put(a, { ...base, pet })).status).toBe(200);
+    expect((await get(a)).json).toMatchObject({ avatar: { ...base, pet } });
+    expect((await get(b)).json).toMatchObject({ avatar: null });
+    await put(a, { ...base, outfit: 'cartoon-blue' });
+    expect((await get(a)).json).toMatchObject({ avatar: { outfit: 'cartoon-blue', pet } });
+    expect((await put(a, { ...base, pet: 'invalid' })).status).toBe(400);
+    expect((await put(a, { ...base, pet: null })).status).toBe(200);
+    expect((await get(a)).json).not.toHaveProperty('avatar.pet');
+  },
+);
