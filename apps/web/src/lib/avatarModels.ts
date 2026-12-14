@@ -5,6 +5,7 @@ import {
   type BodyId,
   type AvatarColors,
   type PetChoice,
+  type AccessoryChoice,
   type CartoonBodyId,
   type HairId,
   type OutfitId,
@@ -13,7 +14,7 @@ import {
 export type { BodyId, HairId, OutfitId };
 
 /** อวตารที่บันทึกในบัญชี (snapshot = ภาพนิ่ง data URL สำหรับมุมขวาล่าง) */
-export interface AvatarState extends AvatarColors, PetChoice {
+export interface AvatarState extends AvatarColors, PetChoice, AccessoryChoice {
   body: BodyId;
   hair: HairId | null;
   outfit: OutfitId | null;

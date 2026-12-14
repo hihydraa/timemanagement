@@ -276,6 +276,7 @@ export const avatarProfiles = sqliteTable('avatar_profiles', {
   hair: text('hair'),
   hairColor: text('hair_color'),
   pet: text('pet'),
+  accessories: text('accessories'),
   skinColor: text('skin_color'),
   outfit: text('outfit'),
   snapshot: text('snapshot'),

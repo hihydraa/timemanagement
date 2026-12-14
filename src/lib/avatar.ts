@@ -100,3 +100,15 @@ export type AvatarColors = {
 export const PET_IDS = ['cat', 'dog', 'rabbit'] as const;
 export type PetId = (typeof PET_IDS)[number];
 export type PetChoice = { pet?: PetId | null };
+
+export const ACCESSORIES = ['beret', 'bow', 'glasses', 'satchel', 'wings'] as const;
+export type Accessory = (typeof ACCESSORIES)[number];
+export type AccessoryChoice = { accessories?: Accessory[] };
+export function toggleAccessory(items: Accessory[], item: Accessory): Accessory[] {
+  if (items.includes(item)) return items.filter((id) => id !== item);
+  const keep =
+    item === 'beret' || item === 'bow'
+      ? items.filter((id) => id !== 'bow' && id !== 'beret')
+      : items;
+  return [...keep, item];
+}

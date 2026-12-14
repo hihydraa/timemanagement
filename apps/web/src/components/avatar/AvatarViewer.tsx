@@ -1,6 +1,6 @@
 import { tint } from './tint';
 import { createPet } from './pet';
-import type { AvatarColors, PetChoice } from '../../../../../src/lib/avatar';
+import type { AvatarColors, PetChoice, AccessoryChoice } from '../../../../../src/lib/avatar';
 import { createRig, type Action } from './motion';
 import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
@@ -199,6 +199,7 @@ export default function AvatarViewer({
   hair,
   outfit,
   pet,
+  accessories,
   skinColor,
   hairColor,
   action = 'idle',
@@ -207,7 +208,8 @@ export default function AvatarViewer({
   onReady,
   onSnapshot,
 }: AvatarColors &
-  PetChoice & {
+  PetChoice &
+  AccessoryChoice & {
     action?: Action;
     compact?: boolean;
     motion?: boolean;
@@ -219,7 +221,8 @@ export default function AvatarViewer({
     onSnapshot?: (
       dataUrl: string,
       sel: AvatarColors &
-        PetChoice & { body: BodyId; hair: HairId | null; outfit: OutfitId | null },
+        PetChoice &
+        AccessoryChoice & { body: BodyId; hair: HairId | null; outfit: OutfitId | null },
     ) => void;
   }) {
   const behavior = useRef({ action, motion, onReady });
@@ -355,7 +358,7 @@ export default function AvatarViewer({
       if (cartoon) {
         styleCartoon(main, model, body, hair, outfit);
         tint(main, body, cartoonParts[body].hair, { skinColor, hairColor });
-        const pose = createRig(main, model, body);
+        const pose = createRig(main, model, body, accessories, hair);
         const companion = pet ? createPet(stage, pet) : null;
         if (pet) stage.position.x = -0.085;
         ctx.rig = (a, t, still) => {
@@ -387,7 +390,15 @@ export default function AvatarViewer({
             ctx.rig?.('idle', 0, true);
             const url = takeSnapshot(ctx.renderer, ctx.scene, ctx.camera);
             if (url)
-              onSnapshotRef.current?.(url, { body, hair, outfit, skinColor, hairColor, pet });
+              onSnapshotRef.current?.(url, {
+                body,
+                hair,
+                outfit,
+                skinColor,
+                hairColor,
+                pet,
+                accessories,
+              });
           }),
         );
       }
@@ -395,7 +406,7 @@ export default function AvatarViewer({
     return () => {
       cancelled = true;
     };
-  }, [body, hair, outfit, skinColor, hairColor, pet]);
+  }, [body, hair, outfit, skinColor, hairColor, pet, accessories]);
 
   return (
     <div
