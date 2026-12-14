@@ -1,3 +1,4 @@
+import { ItemArt } from '../components/avatar/ItemArt';
 import type { Action } from '../components/avatar/motion';
 import { motionAllowed, changeMotion } from '../lib/celebrate';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
@@ -47,6 +48,7 @@ type Status = 'idle' | 'saving' | 'saved' | 'failed';
  */
 export default function AvatarPage() {
   const { game, setGame, user } = useApp();
+  const [category, setCategory] = useState('เสื้อผ้า');
   const [action, setAction] = useState<Action>('idle');
   const [shop, setShop] = useState<AvatarShop>({ owned: [], balance: 0 });
   /** ของที่เลือกไว้อยู่แล้วในบัญชีก่อนมีระบบแต้ม (ใช้ต่อได้ ไม่ต้องซื้อ) */
@@ -195,322 +197,403 @@ export default function AvatarPage() {
 
   return (
     <div className="space-y-4">
-      <p className="text-sm">
-        <span className="font-semibold">{t.me.avatarBalance}:</span> {shop.balance}{' '}
-        {t.me.avatarPoints} <span className="text-xs text-slate-500">· {t.me.avatarEarnHint}</span>
-      </p>
-      <div className="h-[360px] w-full overflow-hidden rounded-2xl border border-slate-200 bg-slate-50 dark:border-slate-700 dark:bg-slate-900">
-        <Suspense fallback={<p className="p-4 text-sm">{t.loading}</p>}>
-          <AvatarViewer
-            action={action}
-            body={choice.body}
-            hairColor={choice.hairColor}
-            pet={choice.pet}
-            accessories={choice.accessories}
-            skinColor={choice.skinColor}
-            hair={preview?.kind === 'hair' ? (preview.id as HairId) : choice.hair}
-            outfit={preview?.kind === 'outfit' ? (preview.id as OutfitId) : choice.outfit}
-            onSnapshot={(url, sel) => (preview ? undefined : onSnapshot(url, sel))}
-          />
-        </Suspense>
-      </div>
-
-      <fieldset>
-        <legend className="mb-2 text-sm font-semibold">สัตว์เลี้ยง</legend>
-        <div className="flex flex-wrap gap-2">
-          {[null, ...PET_IDS].map((pet) => {
-            const active = (choice.pet ?? null) === pet;
-            return (
-              <button
-                key={pet ?? 'none'}
-                type="button"
-                className={btn(active)}
-                aria-pressed={active}
-                onClick={() => {
-                  if (!active) {
-                    setPreview(null);
-                    pick({ ...choice, pet });
-                  }
-                }}
-              >
-                {pet ? { cat: 'แมวส้ม', dog: 'ลูกสุนัข', rabbit: 'กระต่ายขาว' }[pet] : 'ไม่มี'}
-              </button>
-            );
-          })}
-        </div>
-      </fieldset>
-      <fieldset>
-        <legend className="mb-1 text-sm font-semibold">เครื่องประดับ</legend>
-        <p className="mb-2 text-xs text-slate-500 dark:text-slate-300">
-          เลือกได้หลายชิ้น หมวกและโบว์สวมสลับกันได้ กดซ้ำเพื่อถอด
-        </p>
-        <div className="flex flex-wrap gap-2">
-          {ACCESSORIES.map((item) => {
-            const active = choice.accessories?.includes(item) ?? false;
-            return (
-              <button
-                type="button"
-                key={item}
-                aria-pressed={active}
-                className={btn(active)}
-                onClick={() => {
-                  setPreview(null);
-                  pick({ ...choice, accessories: toggleAccessory(choice.accessories ?? [], item) });
-                }}
-              >
-                {active ? '✓ ' : ''}
-                {
-                  {
-                    beret: 'เบเรต์ใบไม้',
-                    bow: 'โบว์เชอร์รี',
-                    glasses: 'แว่นกลม',
-                    satchel: 'กระเป๋าหนัง',
-                    wings: 'ปีกนางฟ้า',
-                  }[item]
-                }
-              </button>
-            );
-          })}
-          {!!choice.accessories?.length && (
-            <button
-              type="button"
-              className={btn(false)}
-              onClick={() => {
-                setPreview(null);
-                pick({ ...choice, accessories: [] });
-              }}
-            >
-              ถอดทั้งหมด
-            </button>
-          )}
-        </div>
-      </fieldset>
-      <fieldset className="motion-reduce:hidden">
-        <legend className="mb-2 text-sm font-semibold">ลองท่าทาง</legend>
-        <div className="flex flex-wrap gap-2">
-          {(
-            [
-              ['idle', 'ยืนพัก'],
-              ['wave', 'โบกมือ'],
-              ['happy', 'ดีใจ'],
-              ['clap', 'ปรบมือ'],
-              ['think', 'ครุ่นคิด'],
-              ['dance', 'เต้น'],
-              ['rest', 'ง่วงนอน'],
-            ] as const
-          ).map(([id, label]) => (
-            <button
-              type="button"
-              key={id}
-              className={btn(action === id)}
-              aria-pressed={action === id}
-              onClick={() => setAction(id)}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-      </fieldset>
-      <fieldset>
-        <legend className="mb-2 text-sm font-semibold">{t.me.avatarBody}</legend>
-        <div className="flex flex-wrap gap-2">
-          {BODIES.map((b) => (
-            <button
-              key={b.id}
-              type="button"
-              aria-pressed={choice.body === b.id}
-              onClick={() => {
-                setPreview(null);
-                pick({
-                  ...choice,
-                  body: b.id,
-                  hair: avatarItemsFit(b.id, choice.hair, null) ? choice.hair : null,
-                  outfit: avatarItemsFit(b.id, null, choice.outfit) ? choice.outfit : null,
-                });
-              }}
-              className={btn(choice.body === b.id)}
-            >
-              {b.th}
-            </button>
-          ))}
-        </div>
-      </fieldset>
-
-      {isCartoonBody(choice.body) &&
-        (
-          [
-            [
-              'skinColor',
-              'สีผิว',
-              SKIN_COLORS,
-              ['งาช้าง', 'พีช', 'น้ำผึ้ง', 'แทน', 'เกาลัด', 'โกโก้'],
-            ],
-            [
-              'hairColor',
-              'สีผม',
-              HAIR_COLORS,
-              [
-                'ดำ',
-                'น้ำตาลเข้ม',
-                'น้ำตาลแดง',
-                'ทองแดง',
-                'บลอนด์',
-                'เงิน',
-                'ชมพู',
-                'ม่วง',
-                'ฟ้า',
-                'เขียว',
-              ],
-            ],
-          ] as const
-        ).map(([field, title, palette, names]) => (
-          <fieldset key={field}>
-            <legend className="mb-2 text-sm font-semibold">{title}</legend>
-            <div className="flex flex-wrap items-center gap-3">
-              {[null, ...palette].map((color, i) => {
-                const selected = (choice[field] ?? null) === color;
-                const label = color ? names[i - 1] : 'สีเดิม';
-                return (
+      <section className="ward-room">
+        <header className="ward-header">
+          <div>
+            <h2 className="text-xl font-bold">ห้องแต่งตัว</h2>
+            <span className="text-xs" role="status">
+              {notice || statusText || 'เลือกไอเทมเพื่อแต่งตัว'}
+            </span>
+          </div>
+          <span className="ward-balance" title={t.me.avatarEarnHint}>
+            ★ {shop.balance.toLocaleString('th-TH')} แต้ม
+          </span>
+        </header>
+        <div className="ward-layout">
+          <div className="ward-stage">
+            <span aria-hidden="true" className="ward-stars">
+              ✧　✦
+            </span>
+            <div className="ward-canvas">
+              <Suspense fallback={<p className="p-4 text-sm">{t.loading}</p>}>
+                <AvatarViewer
+                  action={action}
+                  body={choice.body}
+                  hairColor={choice.hairColor}
+                  pet={choice.pet}
+                  accessories={choice.accessories}
+                  skinColor={choice.skinColor}
+                  hair={preview?.kind === 'hair' ? (preview.id as HairId) : choice.hair}
+                  outfit={preview?.kind === 'outfit' ? (preview.id as OutfitId) : choice.outfit}
+                  onSnapshot={(url, sel) => (preview ? undefined : onSnapshot(url, sel))}
+                />
+              </Suspense>
+            </div>
+            <span className="ward-hint">↔ ลากเพื่อหมุน</span>
+          </div>
+          <div className="ward-picker">
+            <div role="group" aria-label="หมวดแต่งตัว" className="ward-tabs">
+              {['ตัวละคร', 'ทรงผม', 'เสื้อผ้า', 'เครื่องประดับ', 'สัตว์เลี้ยง', 'ท่าทาง'].map(
+                (c) => (
                   <button
-                    key={color ?? 'default'}
+                    key={c}
                     type="button"
-                    aria-label={title + ' ' + label}
-                    title={label}
-                    aria-pressed={selected}
-                    className={
-                      'h-9 rounded-full border border-slate-400 text-sm ' +
-                      (color ? 'w-9' : 'px-3') +
-                      (selected
-                        ? ' ring-2 ring-emerald-500 ring-offset-2 dark:ring-offset-slate-900'
-                        : '')
-                    }
-                    style={{ backgroundColor: color ?? undefined }}
+                    className={c === 'ท่าทาง' ? 'motion-reduce:hidden' : ''}
+                    aria-pressed={category === c}
                     onClick={() => {
-                      if (!selected) {
-                        setPreview(null);
-                        pick({ ...choice, [field]: color });
-                      }
+                      setPreview(null);
+                      setCategory(c);
                     }}
                   >
-                    {color ? (
-                      selected ? (
-                        <span
-                          aria-hidden="true"
-                          className="rounded-full bg-black/60 px-1 text-white"
-                        >
-                          ✓
-                        </span>
-                      ) : null
-                    ) : (
-                      label
-                    )}
+                    {c}
                   </button>
-                );
-              })}
+                ),
+              )}
             </div>
-          </fieldset>
-        ))}
-      <fieldset>
-        <legend className="mb-2 text-sm font-semibold">{t.me.avatarHair}</legend>
-        <div className="flex flex-wrap gap-2">
-          <button
-            type="button"
-            aria-pressed={choice.hair === null && preview?.kind !== 'hair'}
-            onClick={() => {
-              setPreview(null);
-              pick({ ...choice, hair: null });
-            }}
-            className={btn(choice.hair === null && preview?.kind !== 'hair')}
-          >
-            {isCartoonBody(choice.body) ? 'ทรงผมเดิม' : t.me.avatarNoHair}
-          </button>
-          {HAIRS.filter((h) => avatarItemsFit(choice.body, h.id, null)).map((h) => (
-            <button
-              key={h.id}
-              type="button"
-              aria-pressed={
-                preview ? preview.kind === 'hair' && preview.id === h.id : choice.hair === h.id
-              }
-              onClick={() => choose('hair', h.id)}
-              className={btn(
-                preview ? preview.kind === 'hair' && preview.id === h.id : choice.hair === h.id,
-              )}
-            >
-              {label(h.th, 'hair', h.id)}
-            </button>
-          ))}
+            {category === 'ตัวละคร' && (
+              <div className="ward-items">
+                {' '}
+                <fieldset>
+                  <legend className="mb-2 text-sm font-semibold">{t.me.avatarBody}</legend>
+                  <div className="flex flex-wrap gap-2">
+                    {BODIES.map((b) => (
+                      <button
+                        key={b.id}
+                        type="button"
+                        aria-pressed={choice.body === b.id}
+                        onClick={() => {
+                          setPreview(null);
+                          pick({
+                            ...choice,
+                            body: b.id,
+                            hair: avatarItemsFit(b.id, choice.hair, null) ? choice.hair : null,
+                            outfit: avatarItemsFit(b.id, null, choice.outfit)
+                              ? choice.outfit
+                              : null,
+                          });
+                        }}
+                        className={btn(choice.body === b.id)}
+                      >
+                        <ItemArt id={b.id} />
+                        {b.th}
+                      </button>
+                    ))}
+                  </div>
+                </fieldset>
+              </div>
+            )}
+            {category === 'ทรงผม' && (
+              <div className="ward-items">
+                {' '}
+                <fieldset>
+                  <legend className="mb-2 text-sm font-semibold">{t.me.avatarHair}</legend>
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      aria-pressed={choice.hair === null && preview?.kind !== 'hair'}
+                      onClick={() => {
+                        setPreview(null);
+                        pick({ ...choice, hair: null });
+                      }}
+                      className={btn(choice.hair === null && preview?.kind !== 'hair')}
+                    >
+                      <ItemArt id={choice.body} />
+                      {isCartoonBody(choice.body) ? 'ทรงผมเดิม' : t.me.avatarNoHair}
+                    </button>
+                    {HAIRS.filter((h) => avatarItemsFit(choice.body, h.id, null)).map((h) => (
+                      <button
+                        key={h.id}
+                        type="button"
+                        aria-pressed={
+                          preview
+                            ? preview.kind === 'hair' && preview.id === h.id
+                            : choice.hair === h.id
+                        }
+                        onClick={() => choose('hair', h.id)}
+                        className={btn(
+                          preview
+                            ? preview.kind === 'hair' && preview.id === h.id
+                            : choice.hair === h.id,
+                        )}
+                      >
+                        <ItemArt id={h.id} />
+                        {label(h.th, 'hair', h.id)}
+                      </button>
+                    ))}
+                  </div>
+                </fieldset>
+              </div>
+            )}
+            {category === 'เสื้อผ้า' && (
+              <div className="ward-items">
+                {' '}
+                <fieldset>
+                  <legend className="mb-2 text-sm font-semibold">{t.me.avatarOutfit}</legend>
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      aria-pressed={choice.outfit === null && preview?.kind !== 'outfit'}
+                      onClick={() => {
+                        setPreview(null);
+                        pick({ ...choice, outfit: null });
+                      }}
+                      className={btn(choice.outfit === null && preview?.kind !== 'outfit')}
+                    >
+                      <ItemArt id={'default-' + choice.body} />
+                      {isCartoonBody(choice.body) ? 'ชุดเดิม' : t.me.avatarNoOutfit}
+                    </button>
+                    {OUTFITS.filter((o) => avatarItemsFit(choice.body, null, o.id)).map((o) => (
+                      <button
+                        key={o.id}
+                        type="button"
+                        aria-pressed={
+                          preview
+                            ? preview.kind === 'outfit' && preview.id === o.id
+                            : choice.outfit === o.id
+                        }
+                        onClick={() => choose('outfit', o.id)}
+                        className={btn(
+                          preview
+                            ? preview.kind === 'outfit' && preview.id === o.id
+                            : choice.outfit === o.id,
+                        )}
+                      >
+                        <ItemArt id={o.id} />
+                        {label(o.th, 'outfit', o.id)}
+                      </button>
+                    ))}
+                  </div>
+                </fieldset>
+              </div>
+            )}
+            {category === 'เครื่องประดับ' && (
+              <div className="ward-items">
+                {' '}
+                <fieldset>
+                  <legend className="mb-1 text-sm font-semibold">เครื่องประดับ</legend>
+                  <p className="mb-2 text-xs text-slate-500 dark:text-slate-300">
+                    เลือกได้หลายชิ้น หมวกและโบว์สวมสลับกันได้ กดซ้ำเพื่อถอด
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    {ACCESSORIES.map((item) => {
+                      const active = choice.accessories?.includes(item) ?? false;
+                      return (
+                        <button
+                          type="button"
+                          key={item}
+                          aria-pressed={active}
+                          className={btn(active)}
+                          onClick={() => {
+                            setPreview(null);
+                            pick({
+                              ...choice,
+                              accessories: toggleAccessory(choice.accessories ?? [], item),
+                            });
+                          }}
+                        >
+                          <ItemArt id={item} />
+                          {
+                            {
+                              beret: 'เบเรต์ใบไม้',
+                              bow: 'โบว์เชอร์รี',
+                              glasses: 'แว่นกลม',
+                              satchel: 'กระเป๋าหนัง',
+                              wings: 'ปีกนางฟ้า',
+                            }[item]
+                          }
+                        </button>
+                      );
+                    })}
+                    {!!choice.accessories?.length && (
+                      <button
+                        type="button"
+                        className="ward-clear"
+                        onClick={() => {
+                          setPreview(null);
+                          pick({ ...choice, accessories: [] });
+                        }}
+                      >
+                        ถอดทั้งหมด
+                      </button>
+                    )}
+                  </div>
+                </fieldset>
+              </div>
+            )}
+            {category === 'สัตว์เลี้ยง' && (
+              <div className="ward-items">
+                {' '}
+                <fieldset>
+                  <legend className="mb-2 text-sm font-semibold">สัตว์เลี้ยง</legend>
+                  <div className="flex flex-wrap gap-2">
+                    {[null, ...PET_IDS].map((pet) => {
+                      const active = (choice.pet ?? null) === pet;
+                      return (
+                        <button
+                          key={pet ?? 'none'}
+                          type="button"
+                          className={btn(active)}
+                          aria-pressed={active}
+                          onClick={() => {
+                            if (!active) {
+                              setPreview(null);
+                              pick({ ...choice, pet });
+                            }
+                          }}
+                        >
+                          <ItemArt id={pet} />
+                          {pet
+                            ? { cat: 'แมวส้ม', dog: 'ลูกสุนัข', rabbit: 'กระต่ายขาว' }[pet]
+                            : 'ไม่มี'}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </fieldset>
+              </div>
+            )}
+            {category === 'ท่าทาง' && (
+              <div className="ward-options">
+                {' '}
+                <fieldset className="motion-reduce:hidden">
+                  <legend className="mb-2 text-sm font-semibold">ลองท่าทาง</legend>
+                  <div className="flex flex-wrap gap-2">
+                    {(
+                      [
+                        ['idle', 'ยืนพัก'],
+                        ['wave', 'โบกมือ'],
+                        ['happy', 'ดีใจ'],
+                        ['clap', 'ปรบมือ'],
+                        ['think', 'ครุ่นคิด'],
+                        ['dance', 'เต้น'],
+                        ['rest', 'ง่วงนอน'],
+                      ] as const
+                    ).map(([id, label]) => (
+                      <button
+                        type="button"
+                        key={id}
+                        className={btn(action === id)}
+                        aria-pressed={action === id}
+                        onClick={() => setAction(id)}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                </fieldset>
+              </div>
+            )}
+            {isCartoonBody(choice.body) &&
+              (
+                [
+                  [
+                    'skinColor',
+                    'สีผิว',
+                    SKIN_COLORS,
+                    ['งาช้าง', 'พีช', 'น้ำผึ้ง', 'แทน', 'เกาลัด', 'โกโก้'],
+                  ],
+                  [
+                    'hairColor',
+                    'สีผม',
+                    HAIR_COLORS,
+                    [
+                      'ดำ',
+                      'น้ำตาลเข้ม',
+                      'น้ำตาลแดง',
+                      'ทองแดง',
+                      'บลอนด์',
+                      'เงิน',
+                      'ชมพู',
+                      'ม่วง',
+                      'ฟ้า',
+                      'เขียว',
+                    ],
+                  ],
+                ] as const
+              )
+                .filter(([field]) => category === (field === 'skinColor' ? 'ตัวละคร' : 'ทรงผม'))
+                .map(([field, title, palette, names]) => (
+                  <fieldset key={field}>
+                    <legend className="mb-2 text-sm font-semibold">{title}</legend>
+                    <div className="flex flex-wrap items-center gap-3">
+                      {[null, ...palette].map((color, i) => {
+                        const selected = (choice[field] ?? null) === color;
+                        const label = color ? names[i - 1] : 'สีเดิม';
+                        return (
+                          <button
+                            key={color ?? 'default'}
+                            type="button"
+                            aria-label={title + ' ' + label}
+                            title={label}
+                            aria-pressed={selected}
+                            className={
+                              'h-9 rounded-full border border-slate-400 text-sm ' +
+                              (color ? 'w-9' : 'px-3') +
+                              (selected
+                                ? ' ring-2 ring-emerald-500 ring-offset-2 dark:ring-offset-slate-900'
+                                : '')
+                            }
+                            style={{ backgroundColor: color ?? undefined }}
+                            onClick={() => {
+                              if (!selected) {
+                                setPreview(null);
+                                pick({ ...choice, [field]: color });
+                              }
+                            }}
+                          >
+                            {color ? (
+                              selected ? (
+                                <span
+                                  aria-hidden="true"
+                                  className="rounded-full bg-black/60 px-1 text-white"
+                                >
+                                  ✓
+                                </span>
+                              ) : null
+                            ) : (
+                              label
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </fieldset>
+                ))}
+            {preview && (
+              <div className="flex flex-wrap items-center gap-3 rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm dark:border-amber-700 dark:bg-amber-950">
+                <span className="flex-1">{t.me.avatarPreviewing}</span>
+                <button
+                  type="button"
+                  onClick={() => void unlock(preview.kind, preview.id)}
+                  disabled={shop.balance < (avatarItemPrice(preview.kind, preview.id) ?? 0)}
+                  className="rounded-full bg-brand-600 px-3 py-1.5 font-medium text-white disabled:opacity-50"
+                >
+                  {t.me.avatarUnlock} ({avatarItemPrice(preview.kind, preview.id)}{' '}
+                  {t.me.avatarPoints})
+                </button>
+              </div>
+            )}
+          </div>
         </div>
-      </fieldset>
-
-      <fieldset>
-        <legend className="mb-2 text-sm font-semibold">{t.me.avatarOutfit}</legend>
-        <div className="flex flex-wrap gap-2">
-          <button
-            type="button"
-            aria-pressed={choice.outfit === null && preview?.kind !== 'outfit'}
-            onClick={() => {
-              setPreview(null);
-              pick({ ...choice, outfit: null });
-            }}
-            className={btn(choice.outfit === null && preview?.kind !== 'outfit')}
-          >
-            {isCartoonBody(choice.body) ? 'ชุดเดิม' : t.me.avatarNoOutfit}
-          </button>
-          {OUTFITS.filter((o) => avatarItemsFit(choice.body, null, o.id)).map((o) => (
-            <button
-              key={o.id}
-              type="button"
-              aria-pressed={
-                preview ? preview.kind === 'outfit' && preview.id === o.id : choice.outfit === o.id
-              }
-              onClick={() => choose('outfit', o.id)}
-              className={btn(
-                preview ? preview.kind === 'outfit' && preview.id === o.id : choice.outfit === o.id,
-              )}
-            >
-              {label(o.th, 'outfit', o.id)}
-            </button>
-          ))}
-        </div>
-      </fieldset>
-
-      {preview && (
-        <div className="flex flex-wrap items-center gap-3 rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm dark:border-amber-700 dark:bg-amber-950">
-          <span className="flex-1">{t.me.avatarPreviewing}</span>
-          <button
-            type="button"
-            onClick={() => void unlock(preview.kind, preview.id)}
-            disabled={shop.balance < (avatarItemPrice(preview.kind, preview.id) ?? 0)}
-            className="rounded-full bg-brand-600 px-3 py-1.5 font-medium text-white disabled:opacity-50"
-          >
-            {t.me.avatarUnlock} ({avatarItemPrice(preview.kind, preview.id)} {t.me.avatarPoints})
-          </button>
-        </div>
-      )}
-
-      <label className="flex items-center gap-2 text-sm">
-        <input
-          type="checkbox"
-          defaultChecked={motionAllowed(user.id)}
-          onChange={(e) => changeMotion(user.id, e.target.checked)}
+      </section>
+      <details className="ward-settings">
+        <summary>ตั้งค่าบทพูดและชื่อที่ Dobby ใช้เรียก</summary>
+        <label className="flex items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            defaultChecked={motionAllowed(user.id)}
+            onChange={(e) => changeMotion(user.id, e.target.checked)}
+          />
+          แสดงเอฟเฟกต์บทพูดของ Dobby บนอุปกรณ์นี้
+        </label>
+        <NameForm
+          key={game?.profile ? 'set' : 'new'}
+          initialName={game?.profile?.displayName ?? ''}
+          initialHonorific={game?.profile?.honorific ?? 'master'}
+          onSave={saveName}
+          btn={btn}
         />
-        แสดงเอฟเฟกต์บทพูดของ Dobby บนอุปกรณ์นี้
-      </label>
-      <NameForm
-        key={game?.profile ? 'set' : 'new'}
-        initialName={game?.profile?.displayName ?? ''}
-        initialHonorific={game?.profile?.honorific ?? 'master'}
-        onSave={saveName}
-        btn={btn}
-      />
-
-      <p
-        role="status"
-        aria-live="polite"
-        className="min-h-[1rem] text-xs text-slate-600 dark:text-slate-300"
-      >
-        {notice || statusText}
-      </p>
+      </details>
       <p className="text-xs text-slate-500 dark:text-slate-400">{t.me.avatarNote}</p>
     </div>
   );
