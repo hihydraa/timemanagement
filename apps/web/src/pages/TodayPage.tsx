@@ -1,3 +1,4 @@
+import { progressEvent } from '../lib/celebrate';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import DayTimeline from '../components/today/DayTimeline';
 import InsightBar from '../components/today/InsightBar';
@@ -74,6 +75,7 @@ export default function TodayPage() {
       .cockpit()
       .then((d) => {
         setData(d);
+        window.dispatchEvent(new CustomEvent(progressEvent, { detail: d }));
         setError('');
       })
       .catch((e) => setError(e instanceof ApiClientError ? e.message : t.cockpit.loadFailed));
