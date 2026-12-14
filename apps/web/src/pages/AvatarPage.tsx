@@ -7,6 +7,9 @@ import {
   HAIR_COLORS,
   type AvatarColors,
   type PetChoice,
+  type AccessoryChoice,
+  ACCESSORIES,
+  toggleAccessory,
   PET_IDS,
   avatarItemPrice,
   avatarItemsFit,
@@ -31,10 +34,11 @@ import { t } from '../lib/i18n';
 const AvatarViewer = lazy(() => import('../components/avatar/AvatarViewer'));
 
 type Choice = AvatarColors &
-  PetChoice & { body: BodyId; hair: HairId | null; outfit: OutfitId | null };
+  PetChoice &
+  AccessoryChoice & { body: BodyId; hair: HairId | null; outfit: OutfitId | null };
 const DEFAULT: Choice = { body: 'cartoon-female', hair: null, outfit: null };
 const keyOf = (c: Choice) =>
-  `${c.body}|${c.hair ?? ''}|${c.outfit ?? ''}|${c.hairColor ?? ''}|${c.skinColor ?? ''}|${c.pet ?? ''}`;
+  `${c.body}|${c.hair ?? ''}|${c.outfit ?? ''}|${c.hairColor ?? ''}|${c.skinColor ?? ''}|${c.pet ?? ''}|${[...(c.accessories ?? [])].sort().join(',')}`;
 type Status = 'idle' | 'saving' | 'saved' | 'failed';
 
 /**
@@ -82,6 +86,7 @@ export default function AvatarPage() {
             skinColor: a.skinColor,
             hairColor: a.hairColor,
             pet: a.pet,
+            accessories: a.accessories,
             hair: avatarItemsFit(body, a.hair, null) ? a.hair : null,
             outfit: avatarItemsFit(body, null, outfit) ? outfit : null,
           });
@@ -201,6 +206,7 @@ export default function AvatarPage() {
             body={choice.body}
             hairColor={choice.hairColor}
             pet={choice.pet}
+            accessories={choice.accessories}
             skinColor={choice.skinColor}
             hair={preview?.kind === 'hair' ? (preview.id as HairId) : choice.hair}
             outfit={preview?.kind === 'outfit' ? (preview.id as OutfitId) : choice.outfit}
@@ -231,6 +237,52 @@ export default function AvatarPage() {
               </button>
             );
           })}
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend className="mb-1 text-sm font-semibold">เครื่องประดับ</legend>
+        <p className="mb-2 text-xs text-slate-500 dark:text-slate-300">
+          เลือกได้หลายชิ้น หมวกและโบว์สวมสลับกันได้ กดซ้ำเพื่อถอด
+        </p>
+        <div className="flex flex-wrap gap-2">
+          {ACCESSORIES.map((item) => {
+            const active = choice.accessories?.includes(item) ?? false;
+            return (
+              <button
+                type="button"
+                key={item}
+                aria-pressed={active}
+                className={btn(active)}
+                onClick={() => {
+                  setPreview(null);
+                  pick({ ...choice, accessories: toggleAccessory(choice.accessories ?? [], item) });
+                }}
+              >
+                {active ? '✓ ' : ''}
+                {
+                  {
+                    beret: 'เบเรต์ใบไม้',
+                    bow: 'โบว์เชอร์รี',
+                    glasses: 'แว่นกลม',
+                    satchel: 'กระเป๋าหนัง',
+                    wings: 'ปีกนางฟ้า',
+                  }[item]
+                }
+              </button>
+            );
+          })}
+          {!!choice.accessories?.length && (
+            <button
+              type="button"
+              className={btn(false)}
+              onClick={() => {
+                setPreview(null);
+                pick({ ...choice, accessories: [] });
+              }}
+            >
+              ถอดทั้งหมด
+            </button>
+          )}
         </div>
       </fieldset>
       <fieldset className="motion-reduce:hidden">

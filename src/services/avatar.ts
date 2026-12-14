@@ -12,6 +12,8 @@ import {
   type AvatarColors,
   PET_IDS,
   type PetChoice,
+  type AccessoryChoice,
+  ACCESSORIES,
   HAIR_IDS,
   MAX_SNAPSHOT_CHARS,
   OUTFIT_IDS,
@@ -23,6 +25,14 @@ import { balanceOf, purchase } from './game';
 
 export const avatarInput = z
   .object({
+    accessories: z
+      .array(z.enum(ACCESSORIES))
+      .max(4)
+      .refine(
+        (ids) =>
+          new Set(ids).size === ids.length && !(ids.includes('beret') && ids.includes('bow')),
+      )
+      .optional(),
     pet: z.enum(PET_IDS).nullish(),
     hairColor: z.enum(HAIR_COLORS).nullish(),
     skinColor: z.enum(SKIN_COLORS).nullish(),
@@ -42,13 +52,18 @@ export const avatarInput = z
     message: 'ทรงผมหรือชุดไม่รองรับตัวละครนี้',
   });
 
-export interface AvatarView extends AvatarColors, PetChoice {
+export interface AvatarView extends AvatarColors, PetChoice, AccessoryChoice {
   body: (typeof BODY_IDS)[number];
   hair: (typeof HAIR_IDS)[number] | null;
   outfit: (typeof OUTFIT_IDS)[number] | null;
   snapshot: string | null;
 }
 
+function readAccessories(value: string | null): AccessoryChoice {
+  if (!value) return {};
+  const ids = value.split(',');
+  return { accessories: ACCESSORIES.filter((id) => ids.includes(id)) };
+}
 function petChoice(value: string | null): PetChoice {
   const pet = PET_IDS.find((id) => id === value);
   return pet ? { pet } : {};
@@ -70,6 +85,7 @@ export async function getAvatar(db: Db, userId: string): Promise<AvatarView | nu
     snapshot: r.snapshot,
     ...colors(r),
     ...petChoice(r.pet),
+    ...readAccessories(r.accessories),
   };
 }
 
@@ -115,6 +131,7 @@ export async function saveAvatar(
   check('outfit', input.outfit);
   const row = {
     body: input.body,
+    accessories: (input.accessories ?? cur?.accessories ?? []).join(',') || null,
     pet: input.pet === undefined ? (cur?.pet ?? null) : input.pet,
     hairColor: input.hairColor === undefined ? (cur?.hairColor ?? null) : input.hairColor,
     skinColor: input.skinColor === undefined ? (cur?.skinColor ?? null) : input.skinColor,
@@ -130,6 +147,7 @@ export async function saveAvatar(
   return {
     ...colors(row),
     ...petChoice(row.pet),
+    ...readAccessories(row.accessories),
     body: row.body,
     hair: row.hair,
     outfit: row.outfit,

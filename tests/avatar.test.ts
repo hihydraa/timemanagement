@@ -253,3 +253,18 @@ it.each(['cat', 'dog', 'rabbit'])(
     expect((await get(a)).json).not.toHaveProperty('avatar.pet');
   },
 );
+
+it('saves accessories per account, preserves them on older clients and rejects conflicting headwear', async () => {
+  const look = { body: 'cartoon-elf', pet: 'cat', hair: 'cartoon-bob', outfit: 'cartoon-forest' };
+  const accessories = ['bow', 'glasses', 'satchel', 'wings'];
+  expect((await put(a, { ...look, accessories })).status).toBe(200);
+  expect((await put(a, { ...look, body: 'cartoon-male' })).status).toBe(200);
+  expect((await get(a)).json).toMatchObject({
+    avatar: { ...look, body: 'cartoon-male', accessories },
+  });
+  expect((await get(b)).json).toMatchObject({ avatar: null });
+  for (const invalid of [['beret', 'bow'], ['bow', 'bow'], ['other']])
+    expect((await put(a, { ...look, accessories: invalid })).status).toBe(400);
+  expect((await put(a, { ...look, accessories: [] })).status).toBe(200);
+  expect((await get(a)).json).not.toHaveProperty('avatar.accessories');
+});

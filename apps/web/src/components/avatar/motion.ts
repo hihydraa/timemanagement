@@ -1,5 +1,6 @@
 import * as T from 'three';
-import type { CartoonBodyId } from '../../../../../src/lib/avatar';
+import { dress } from './accessories';
+import type { CartoonBodyId, Accessory, HairId } from '../../../../../src/lib/avatar';
 
 export type Action = 'idle' | 'wave' | 'happy' | 'dance' | 'rest' | 'think' | 'clap';
 type XYZ = [number, number, number];
@@ -186,7 +187,13 @@ function rigArm(
   };
 }
 
-export function createRig(parent: T.Group, model: T.Object3D, body: CartoonBodyId) {
+export function createRig(
+  parent: T.Group,
+  model: T.Object3D,
+  body: CartoonBodyId,
+  accessories: Accessory[] = [],
+  style: HairId | null = null,
+) {
   const fit = fits[body];
   const root = new T.Group();
   root.matrixAutoUpdate = false;
@@ -206,6 +213,7 @@ export function createRig(parent: T.Group, model: T.Object3D, body: CartoonBodyI
   const hair = parent.getObjectByName('cartoon-swept');
   if (hair) pieces.push(hair);
   for (const part of pieces) head.attach(part);
+  dress(root, head, body, accessories, style, skirt);
   const origin = parent.position.clone(),
     scale = parent.scale.clone();
   return (action: Action, t: number, still = false) => {
