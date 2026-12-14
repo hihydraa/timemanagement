@@ -1,7 +1,7 @@
 import { taskFeedback } from './celebrate';
 import { clearApiCache } from './pwa';
 import { t } from './i18n';
-import type { AvatarState, BodyId, HairId, OutfitId } from './avatarModels';
+import type { AvatarState } from './avatarModels';
 /** ของที่ปลดล็อกแล้ว (เช่น 'hair:bob', 'outfit:ghost-a') และแต้มคงเหลือ */
 export interface AvatarShop {
   owned: string[];
@@ -183,12 +183,8 @@ export const api = {
   getAvatar: () => req<AvatarShop & { avatar: AvatarState | null }>('GET', '/api/avatar'),
   unlockAvatarItem: (kind: 'hair' | 'outfit', id: string) =>
     req<AvatarShop>('POST', '/api/avatar/unlock', { kind, id }),
-  saveAvatar: (p: {
-    body: BodyId;
-    hair: HairId | null;
-    outfit: OutfitId | null;
-    snapshot?: string | null;
-  }) => req<{ avatar: AvatarState }>('PUT', '/api/avatar', p).then((r) => r.avatar),
+  saveAvatar: (p: AvatarState) =>
+    req<{ avatar: AvatarState }>('PUT', '/api/avatar', p).then((r) => r.avatar),
   getGame: () => req<GameState>('GET', '/api/game'),
   saveProfile: (p: { characterId?: string; displayName: string; honorific: Honorific }) =>
     req<GameState>('PUT', '/api/game/profile', p),

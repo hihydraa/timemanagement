@@ -3,6 +3,7 @@
 import {
   isCartoonBody,
   type BodyId,
+  type AvatarColors,
   type CartoonBodyId,
   type HairId,
   type OutfitId,
@@ -11,7 +12,7 @@ import {
 export type { BodyId, HairId, OutfitId };
 
 /** อวตารที่บันทึกในบัญชี (snapshot = ภาพนิ่ง data URL สำหรับมุมขวาล่าง) */
-export interface AvatarState {
+export interface AvatarState extends AvatarColors {
   body: BodyId;
   hair: HairId | null;
   outfit: OutfitId | null;

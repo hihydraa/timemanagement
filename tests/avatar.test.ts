@@ -202,3 +202,20 @@ describe('อวตาร 3D ตามบัญชี', () => {
     );
   });
 });
+
+it('persists skin and hair separately per account and lets older clients keep the palette', async () => {
+  const base = { body: 'cartoon-male', hair: null, outfit: null, snapshot: SNAP };
+  const selected = { ...base, skinColor: '#945434', hairColor: '#597ca8' };
+  expect((await put(a, selected)).status).toBe(200);
+  expect((await get(a)).json).toMatchObject({ avatar: selected });
+  expect((await get(b)).json).toMatchObject({ avatar: null });
+  await put(a, { ...base, body: 'cartoon-elf', hair: 'cartoon-swept' });
+  expect((await get(a)).json).toMatchObject({
+    avatar: { body: 'cartoon-elf', hairColor: selected.hairColor, skinColor: selected.skinColor },
+  });
+  await put(a, { ...base, hairColor: null });
+  expect((await get(a)).json).toMatchObject({ avatar: { ...base, skinColor: selected.skinColor } });
+  expect((await get(a)).json).not.toHaveProperty('avatar.hairColor');
+  expect((await put(a, { ...base, skinColor: '#0000ff' })).status).toBe(400);
+  expect((await put(a, { ...base, hairColor: 'bad' })).status).toBe(400);
+});
