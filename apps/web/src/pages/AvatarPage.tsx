@@ -3,6 +3,9 @@ import { motionAllowed, changeMotion } from '../lib/celebrate';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import {
   avatarItemId,
+  SKIN_COLORS,
+  HAIR_COLORS,
+  type AvatarColors,
   avatarItemPrice,
   avatarItemsFit,
   isCartoonBody,
@@ -25,9 +28,10 @@ import { t } from '../lib/i18n';
 
 const AvatarViewer = lazy(() => import('../components/avatar/AvatarViewer'));
 
-type Choice = { body: BodyId; hair: HairId | null; outfit: OutfitId | null };
+type Choice = AvatarColors & { body: BodyId; hair: HairId | null; outfit: OutfitId | null };
 const DEFAULT: Choice = { body: 'cartoon-female', hair: null, outfit: null };
-const keyOf = (c: Choice) => `${c.body}|${c.hair ?? ''}|${c.outfit ?? ''}`;
+const keyOf = (c: Choice) =>
+  `${c.body}|${c.hair ?? ''}|${c.outfit ?? ''}|${c.hairColor ?? ''}|${c.skinColor ?? ''}`;
 type Status = 'idle' | 'saving' | 'saved' | 'failed';
 
 /**
@@ -72,6 +76,8 @@ export default function AvatarPage() {
           const outfit = a.outfit ? resolveOutfit(a.outfit) : null;
           setChoice({
             body,
+            skinColor: a.skinColor,
+            hairColor: a.hairColor,
             hair: avatarItemsFit(body, a.hair, null) ? a.hair : null,
             outfit: avatarItemsFit(body, null, outfit) ? outfit : null,
           });
@@ -189,6 +195,8 @@ export default function AvatarPage() {
           <AvatarViewer
             action={action}
             body={choice.body}
+            hairColor={choice.hairColor}
+            skinColor={choice.skinColor}
             hair={preview?.kind === 'hair' ? (preview.id as HairId) : choice.hair}
             outfit={preview?.kind === 'outfit' ? (preview.id as OutfitId) : choice.outfit}
             onSnapshot={(url, sel) => (preview ? undefined : onSnapshot(url, sel))}
@@ -233,6 +241,7 @@ export default function AvatarPage() {
               onClick={() => {
                 setPreview(null);
                 pick({
+                  ...choice,
                   body: b.id,
                   hair: avatarItemsFit(b.id, choice.hair, null) ? choice.hair : null,
                   outfit: avatarItemsFit(b.id, null, choice.outfit) ? choice.outfit : null,
@@ -246,6 +255,80 @@ export default function AvatarPage() {
         </div>
       </fieldset>
 
+      {isCartoonBody(choice.body) &&
+        (
+          [
+            [
+              'skinColor',
+              'สีผิว',
+              SKIN_COLORS,
+              ['งาช้าง', 'พีช', 'น้ำผึ้ง', 'แทน', 'เกาลัด', 'โกโก้'],
+            ],
+            [
+              'hairColor',
+              'สีผม',
+              HAIR_COLORS,
+              [
+                'ดำ',
+                'น้ำตาลเข้ม',
+                'น้ำตาลแดง',
+                'ทองแดง',
+                'บลอนด์',
+                'เงิน',
+                'ชมพู',
+                'ม่วง',
+                'ฟ้า',
+                'เขียว',
+              ],
+            ],
+          ] as const
+        ).map(([field, title, palette, names]) => (
+          <fieldset key={field}>
+            <legend className="mb-2 text-sm font-semibold">{title}</legend>
+            <div className="flex flex-wrap items-center gap-3">
+              {[null, ...palette].map((color, i) => {
+                const selected = (choice[field] ?? null) === color;
+                const label = color ? names[i - 1] : 'สีเดิม';
+                return (
+                  <button
+                    key={color ?? 'default'}
+                    type="button"
+                    aria-label={title + ' ' + label}
+                    title={label}
+                    aria-pressed={selected}
+                    className={
+                      'h-9 rounded-full border border-slate-400 text-sm ' +
+                      (color ? 'w-9' : 'px-3') +
+                      (selected
+                        ? ' ring-2 ring-emerald-500 ring-offset-2 dark:ring-offset-slate-900'
+                        : '')
+                    }
+                    style={{ backgroundColor: color ?? undefined }}
+                    onClick={() => {
+                      if (!selected) {
+                        setPreview(null);
+                        pick({ ...choice, [field]: color });
+                      }
+                    }}
+                  >
+                    {color ? (
+                      selected ? (
+                        <span
+                          aria-hidden="true"
+                          className="rounded-full bg-black/60 px-1 text-white"
+                        >
+                          ✓
+                        </span>
+                      ) : null
+                    ) : (
+                      label
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </fieldset>
+        ))}
       <fieldset>
         <legend className="mb-2 text-sm font-semibold">{t.me.avatarHair}</legend>
         <div className="flex flex-wrap gap-2">

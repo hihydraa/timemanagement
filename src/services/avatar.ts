@@ -7,6 +7,9 @@ import {
   avatarItemPrice,
   avatarItemsFit,
   BODY_IDS,
+  HAIR_COLORS,
+  SKIN_COLORS,
+  type AvatarColors,
   HAIR_IDS,
   MAX_SNAPSHOT_CHARS,
   OUTFIT_IDS,
@@ -18,6 +21,8 @@ import { balanceOf, purchase } from './game';
 
 export const avatarInput = z
   .object({
+    hairColor: z.enum(HAIR_COLORS).nullish(),
+    skinColor: z.enum(SKIN_COLORS).nullish(),
     body: z.enum(BODY_IDS),
     hair: z.enum(HAIR_IDS).nullable(),
     outfit: z.enum(OUTFIT_IDS).nullable(),
@@ -34,11 +39,17 @@ export const avatarInput = z
     message: 'ทรงผมหรือชุดไม่รองรับตัวละครนี้',
   });
 
-export interface AvatarView {
+export interface AvatarView extends AvatarColors {
   body: (typeof BODY_IDS)[number];
   hair: (typeof HAIR_IDS)[number] | null;
   outfit: (typeof OUTFIT_IDS)[number] | null;
   snapshot: string | null;
+}
+
+function colors(row: { hairColor: string | null; skinColor: string | null }): AvatarColors {
+  const hairColor = HAIR_COLORS.find((c) => c === row.hairColor);
+  const skinColor = SKIN_COLORS.find((c) => c === row.skinColor);
+  return { ...(hairColor && { hairColor }), ...(skinColor && { skinColor }) };
 }
 
 /** null = ผู้ใช้ยังไม่เคยเลือกอวตาร */
@@ -50,6 +61,7 @@ export async function getAvatar(db: Db, userId: string): Promise<AvatarView | nu
     hair: r.hair as AvatarView['hair'],
     outfit: r.outfit as AvatarView['outfit'],
     snapshot: r.snapshot,
+    ...colors(r),
   };
 }
 
@@ -95,6 +107,8 @@ export async function saveAvatar(
   check('outfit', input.outfit);
   const row = {
     body: input.body,
+    hairColor: input.hairColor === undefined ? (cur?.hairColor ?? null) : input.hairColor,
+    skinColor: input.skinColor === undefined ? (cur?.skinColor ?? null) : input.skinColor,
     hair: input.hair,
     outfit: input.outfit,
     snapshot: input.snapshot ?? null,
@@ -104,5 +118,11 @@ export async function saveAvatar(
     .insert(avatarProfiles)
     .values({ userId, ...row })
     .onConflictDoUpdate({ target: avatarProfiles.userId, set: row });
-  return { body: row.body, hair: row.hair, outfit: row.outfit, snapshot: row.snapshot };
+  return {
+    ...colors(row),
+    body: row.body,
+    hair: row.hair,
+    outfit: row.outfit,
+    snapshot: row.snapshot,
+  };
 }

@@ -51,3 +51,28 @@ export function avatarItemsFit(
     (!outfit || (outfit === 'cartoon-blue' || outfit === 'cartoon-overalls') === cartoon)
   );
 }
+
+export const SKIN_COLORS = [
+  '#ffd6bc',
+  '#f9bd9e',
+  '#d89163',
+  '#b87348',
+  '#945434',
+  '#653923',
+] as const;
+export const HAIR_COLORS = [
+  '#241c21',
+  '#57372c',
+  '#955334',
+  '#cc6337',
+  '#e3b363',
+  '#ddd4cc',
+  '#cf7193',
+  '#9972bd',
+  '#597ca8',
+  '#498779',
+] as const;
+export type AvatarColors = {
+  skinColor?: (typeof SKIN_COLORS)[number] | null;
+  hairColor?: (typeof HAIR_COLORS)[number] | null;
+};

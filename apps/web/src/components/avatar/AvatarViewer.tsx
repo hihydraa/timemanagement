@@ -1,3 +1,5 @@
+import { tint } from './tint';
+import type { AvatarColors } from '../../../../../src/lib/avatar';
 import { createRig, type Action } from './motion';
 import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
@@ -182,12 +184,14 @@ export default function AvatarViewer({
   body,
   hair,
   outfit,
+  skinColor,
+  hairColor,
   action = 'idle',
   compact = false,
   motion = true,
   onReady,
   onSnapshot,
-}: {
+}: AvatarColors & {
   action?: Action;
   compact?: boolean;
   motion?: boolean;
@@ -198,7 +202,7 @@ export default function AvatarViewer({
   /** เรียกทุกครั้งที่โหลดตัวละครครบ พร้อมภาพนิ่ง (data URL) และตัวเลือกที่ถ่ายภาพนั้น */
   onSnapshot?: (
     dataUrl: string,
-    sel: { body: BodyId; hair: HairId | null; outfit: OutfitId | null },
+    sel: AvatarColors & { body: BodyId; hair: HairId | null; outfit: OutfitId | null },
   ) => void;
 }) {
   const behavior = useRef({ action, motion, onReady });
@@ -331,6 +335,7 @@ export default function AvatarViewer({
       ctx.rig = undefined;
       if (cartoon) {
         styleCartoon(main, model, body, hair, outfit);
+        tint(main, body, cartoonParts[body].hair, { skinColor, hairColor });
         ctx.rig = createRig(main, model, body);
         ctx.rig('idle', 0, true);
       }
@@ -356,7 +361,7 @@ export default function AvatarViewer({
             if (!isCurrent()) return;
             ctx.rig?.('idle', 0, true);
             const url = takeSnapshot(ctx.renderer, ctx.scene, ctx.camera);
-            if (url) onSnapshotRef.current?.(url, { body, hair, outfit });
+            if (url) onSnapshotRef.current?.(url, { body, hair, outfit, skinColor, hairColor });
           }),
         );
       }
@@ -364,7 +369,7 @@ export default function AvatarViewer({
     return () => {
       cancelled = true;
     };
-  }, [body, hair, outfit]);
+  }, [body, hair, outfit, skinColor, hairColor]);
 
   return (
     <div
